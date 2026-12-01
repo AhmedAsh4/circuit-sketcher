@@ -27,9 +27,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +40,8 @@ REPO = "touhid314/cktformer-dataset"
 REPO_TYPE = "dataset"
 BUCKETS = ((3, 4), (5, 6), (7, 9), (10, 12))
 MAX_COMPONENTS = 12
+MAX_RETRIES = 8
+BACKOFF_SECONDS = 30
 SUPPORTED_ELEMENTS = frozenset("RCLVIDQ")
 BJT_MODEL_TYPES = frozenset({"npn", "pnp"})
 REJECTED_DIRECTIVES = (".subckt", ".include", ".inc", ".lib")
@@ -204,16 +208,46 @@ def _group_repo_files(files: Sequence[str]) -> dict[str, dict[str, str]]:
     return grouped
 
 
+def _is_rate_limited(err: Exception) -> bool:
+    return getattr(getattr(err, "response", None), "status_code", None) == 429
+
+
+def with_backoff(call, sleep=time.sleep):
+    """Run call(); on an HTTP 429 wait and retry. Downloads resume, so a retry only fetches what is missing."""
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            return call()
+        except Exception as err:
+            if not _is_rate_limited(err) or attempt == MAX_RETRIES:
+                raise
+            wait = BACKOFF_SECONDS * attempt
+            print(f"rate limited, waiting {wait}s (retry {attempt}/{MAX_RETRIES - 1})")
+            sleep(wait)
+
+
+def _use_colab_token() -> None:
+    """If a Colab secret named HF_TOKEN exists, hand it to huggingface_hub (a token raises the rate limits)."""
+    if os.environ.get("HF_TOKEN"):
+        return
+    try:
+        from google.colab import userdata  # type: ignore[import-not-found]
+
+        os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+    except Exception:  # not on Colab, or no secret set: stay anonymous
+        pass
+
+
 def _list_repo() -> dict[str, dict[str, str]]:
     from huggingface_hub import HfApi
 
-    return _group_repo_files(HfApi().list_repo_files(REPO, repo_type=REPO_TYPE))
+    return _group_repo_files(with_backoff(lambda: HfApi().list_repo_files(REPO, repo_type=REPO_TYPE)))
 
 
-def _download_netlists(workdir: Path) -> None:
+def _download_netlists(workdir: Path, max_workers: int) -> None:
     from huggingface_hub import snapshot_download
 
-    snapshot_download(repo_id=REPO, repo_type=REPO_TYPE, allow_patterns=["*.cir"], local_dir=str(workdir))
+    with_backoff(lambda: snapshot_download(repo_id=REPO, repo_type=REPO_TYPE, allow_patterns=["*.cir"],
+                                           local_dir=str(workdir), max_workers=max_workers))
 
 
 def _scan_netlists(netlists: dict[str, str], images: dict[str, str], workdir: Path) -> tuple[list[Candidate], dict[str, int]]:
@@ -235,7 +269,8 @@ def _scan_netlists(netlists: dict[str, str], images: dict[str, str], workdir: Pa
 def _fetch(repo_path: str, workdir: Path) -> Path:
     from huggingface_hub import hf_hub_download
 
-    return Path(hf_hub_download(repo_id=REPO, repo_type=REPO_TYPE, filename=repo_path, local_dir=str(workdir)))
+    return Path(with_backoff(lambda: hf_hub_download(repo_id=REPO, repo_type=REPO_TYPE, filename=repo_path,
+                                                     local_dir=str(workdir))))
 
 
 def _export_sample(cand: Candidate, grouped: dict[str, dict[str, str]], workdir: Path, out: Path, seed: int) -> dict[str, object]:
@@ -286,14 +321,16 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=7, help="RNG seed for selection")
     parser.add_argument("--out", default="photo_gate_samples", help="output directory")
     parser.add_argument("--workdir", default="cktformer_work", help="download cache directory")
+    parser.add_argument("--max-workers", type=int, default=4, help="parallel downloads; lower it if rate limited")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
     workdir, out = Path(args.workdir), Path(args.out)
+    _use_colab_token()
     grouped = _list_repo()
-    _download_netlists(workdir)
+    _download_netlists(workdir, args.max_workers)
     candidates, counts = _scan_netlists(grouped[".cir"], grouped[".png"], workdir)
     unique = _dedupe(candidates)
     chosen = select_samples(unique, args.n, args.seed)

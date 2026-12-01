@@ -58,3 +58,35 @@ def test_duplicates_by_digest_are_removed_before_selection():
 
 def test_asking_for_more_than_exist_returns_everything_unique():
     assert len(select_samples(pool(), 1000, seed=7)) == 160
+
+
+class _Http429(Exception):
+    def __init__(self, status=429):
+        self.response = type("R", (), {"status_code": status})()
+
+
+def test_backoff_retries_a_429_then_returns():
+    from evals.colab.prepare_circuitformer_samples import with_backoff
+
+    calls, waits = [], []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise _Http429()
+        return "ok"
+
+    assert with_backoff(flaky, sleep=waits.append) == "ok" and len(calls) == 3 and len(waits) == 2
+
+
+def test_backoff_does_not_retry_other_errors_and_gives_up_eventually():
+    import pytest
+
+    from evals.colab.prepare_circuitformer_samples import MAX_RETRIES, with_backoff
+
+    with pytest.raises(_Http429):
+        with_backoff(lambda: (_ for _ in ()).throw(_Http429(404)), sleep=lambda s: None)
+    attempts = []
+    with pytest.raises(_Http429):
+        with_backoff(lambda: attempts.append(1) or (_ for _ in ()).throw(_Http429()), sleep=lambda s: None)
+    assert len(attempts) == MAX_RETRIES
