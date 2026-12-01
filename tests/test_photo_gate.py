@@ -65,3 +65,34 @@ def test_summary_keeps_only_five_failure_types():
 def test_empty_summary_does_not_divide_by_zero():
     s = summarize([])
     assert s["attempted"] == 0 and s["rate"] == 0.0 and s["decision"] == "cut"
+
+
+class _AlwaysBusy:
+    def __init__(self, code):
+        from google.genai import errors
+        self.models = self
+        self.calls = 0
+        self._error = errors.APIError(code, {"error": {"message": "busy"}})
+
+    def generate_content(self, **kwargs):
+        self.calls += 1
+        raise self._error
+
+
+@pytest.mark.parametrize("code", [429, 503])
+def test_exhausted_retries_stop_the_run_instead_of_counting_a_failure(monkeypatch, make, code):
+    from evals import photo_gate
+
+    monkeypatch.setattr(photo_gate.time, "sleep", lambda s: None)
+    client = _AlwaysBusy(code)
+    with pytest.raises(photo_gate.ServiceBusy):
+        photo_gate.score_sample(client, "m", {}, "x", b"png", rc(make))
+    assert client.calls == photo_gate.MAX_ATTEMPTS
+
+
+def test_a_client_error_is_recorded_as_a_failure_not_a_stop(monkeypatch, make):
+    from evals import photo_gate
+
+    monkeypatch.setattr(photo_gate.time, "sleep", lambda s: None)
+    record = photo_gate.score_sample(_AlwaysBusy(400), "m", {}, "x", b"png", rc(make))
+    assert record["status"] == "error" and record["failure"] == "api_error"

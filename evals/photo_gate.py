@@ -37,8 +37,8 @@ BACKOFF_SECONDS = 5.0
 MAX_RESPONSE_CHARS = 8000
 
 
-class QuotaExhausted(Exception):
-    """The API kept answering 429 after retries. Rerun later to resume."""
+class ServiceBusy(Exception):
+    """The API kept answering 429, 500 or 503 after retries. Not a model failure: rerun later to resume."""
 
 
 def build_prompt() -> str:
@@ -115,9 +115,7 @@ def _ask_model(client, model: str, image: bytes, schema: dict) -> tuple[str, dic
             if err.code not in RETRY_CODES:
                 raise
             if attempt == MAX_ATTEMPTS:
-                if err.code == 429:
-                    raise QuotaExhausted(str(err)[:200]) from err
-                raise
+                raise ServiceBusy(str(err)[:200]) from err
             time.sleep(BACKOFF_SECONDS * 2 ** (attempt - 1))
             continue
         usage = response.usage_metadata
@@ -131,7 +129,7 @@ def score_sample(client, model: str, schema: dict, sample_id: str, image: bytes,
     start = time.monotonic()
     try:
         text, meta = _ask_model(client, model, image, schema)
-    except QuotaExhausted:
+    except ServiceBusy:
         raise
     except Exception as err:  # any other API failure is recorded, not fatal
         return {**record, "status": "error", "failure": "api_error", "requests": 1, "error": str(err)[:200],
@@ -188,8 +186,8 @@ def run(samples: Path, model: str, limit: int, min_interval: float) -> None:
         image = (samples / f"{row['id']}.png").read_bytes()
         try:
             record = score_sample(client, model, schema, row["id"], image, ref)
-        except QuotaExhausted as err:
-            print(f"quota exhausted ({err}). Results so far are saved. Rerun later to resume.")
+        except ServiceBusy as err:
+            print(f"model busy or rate limited ({err}). Results so far are saved. Rerun later to resume.")
             break
         _append_result(record)
         time.sleep(min_interval)
