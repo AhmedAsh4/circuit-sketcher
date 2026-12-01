@@ -96,3 +96,15 @@ def test_a_client_error_is_recorded_as_a_failure_not_a_stop(monkeypatch, make):
     monkeypatch.setattr(photo_gate.time, "sleep", lambda s: None)
     record = photo_gate.score_sample(_AlwaysBusy(400), "m", {}, "x", b"png", rc(make))
     assert record["status"] == "error" and record["failure"] == "api_error"
+
+
+def test_prompt_names_every_parameter_key_the_schema_accepts():
+    from circuit_sketcher.circuit.schema import _ALLOWED_PARAMS
+    from evals.photo_gate import build_prompt
+
+    prompt = build_prompt()
+    for kind, keys in _ALLOWED_PARAMS.items():
+        for key in keys:
+            line = next((l for l in prompt.splitlines() if f"{kind} params:" in l or f"{kind} takes" in l), "")
+            assert key in line, (kind, key)
+    assert "value" in prompt and "never" in prompt.lower()  # tells the model not to use a generic 'value' key

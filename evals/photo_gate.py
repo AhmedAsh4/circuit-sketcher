@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from circuit_sketcher.circuit.match import netlist_match
-from circuit_sketcher.circuit.schema import PINS, Circuit
+from circuit_sketcher.circuit.schema import _ALLOWED_PARAMS, PINS, Circuit  # ponytail: private table, keeps the prompt in sync with the schema
 from circuit_sketcher.circuit.spice_import import parse_spice_netlist
 
 from .env import load_env
@@ -43,16 +43,22 @@ class ServiceBusy(Exception):
 
 def build_prompt() -> str:
     pins = "; ".join(f"{kind}: {', '.join(names)}" for kind, names in PINS.items())
+    params = "\n".join(f"- {kind} params: {', '.join(sorted(keys))}" for kind, keys in _ALLOWED_PARAMS.items())
     return (
         "You read circuit diagrams. Return only JSON that matches the response schema.\n"
         "Rules:\n"
-        "- schema_version is 1. Ground is the node named \"0\". Other node names use lowercase letters, "
-        "digits and underscores. Wires join nodes: every point joined by wire gets the same node name.\n"
-        "- Component ids are 1 to 3 capital letters then 1 to 3 digits, for example R1, C2, V1, D1, Q1.\n"
+        "- schema_version is 1. Ground is the node named \"0\". Other node names are all lowercase letters, "
+        "digits and underscores, at most 24 characters, for example in, out, n1. "
+        "Wires join nodes: every point joined by wire gets the same node name.\n"
+        "- Component ids are 1 to 3 capital letters then 1 to 3 digits and nothing after the digits, "
+        "for example R1, C2, V1, D1, Q1. Rename labels like RS or C1A to R1 or C1.\n"
         f"- Kinds and their pin names: {pins}.\n"
+        "- A component's params use exactly these names, never a generic key such as 'value':\n"
+        f"{params}\n"
+        "  Other kinds take no params.\n"
         "- Values are plain numbers in SI base units (ohms, farads, henries, volts, amperes), "
-        "so 4.7 kilohm is 4700.\n"
-        "- A voltage source has params dc (volts) and/or ac (amplitude). A current source has dc.\n"
+        "so 4.7 kilohm is 4700. A voltage source has dc (volts) and/or ac (amplitude). "
+        "The unit is not part of the number: write 4700, not \"4.7k\".\n"
         "- Diode and LED: a is the anode and k is the cathode. An LED needs vf and if_max; use 2.0 and 0.02 "
         "when the diagram does not say.\n"
         "- Parts outside the kinds above (MOSFETs, transformers, integrated circuits) are left out of "
