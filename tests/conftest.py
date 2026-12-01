@@ -9,6 +9,29 @@ LED = {"schema_version": 1, "components": [
     {"id": "D1", "kind": "led", "pins": {"a": "n1", "k": "0"}, "params": {"vf": 2.0, "if_max": 0.02}},
 ]}
 
+RC = {"schema_version": 1, "components": [
+    {"id": "V1", "kind": "vsource", "pins": {"p": "in", "n": "0"}, "params": {"ac": 1}},
+    {"id": "R1", "kind": "resistor", "pins": {"a": "in", "b": "out"}, "params": {"r": "1k"}},
+    {"id": "C1", "kind": "capacitor", "pins": {"a": "out", "b": "0"}, "params": {"c": "159n"}},
+]}
+
+LED_RATED = {**LED, "components": [
+    LED["components"][0],
+    {**LED["components"][1], "rating": {"power_w": 0.25}},
+    LED["components"][2],
+]}
+
+# Op-amp astable (comparator with RC feedback), rails +5 V / -5 V.
+ASTABLE = {"schema_version": 1, "components": [
+    {"id": "V1", "kind": "vsource", "pins": {"p": "vcc", "n": "0"}, "params": {"dc": 5}},
+    {"id": "V2", "kind": "vsource", "pins": {"p": "0", "n": "vee"}, "params": {"dc": 5}},
+    {"id": "U1", "kind": "opamp", "pins": {"inp": "inp", "inn": "inn", "out": "out", "vcc": "vcc", "vee": "vee"}, "params": {}},
+    {"id": "R1", "kind": "resistor", "pins": {"a": "out", "b": "inn"}, "params": {"r": "10k"}},
+    {"id": "C1", "kind": "capacitor", "pins": {"a": "inn", "b": "0"}, "params": {"c": "10n"}},
+    {"id": "R2", "kind": "resistor", "pins": {"a": "out", "b": "inp"}, "params": {"r": "10k"}},
+    {"id": "R3", "kind": "resistor", "pins": {"a": "inp", "b": "0"}, "params": {"r": "10k"}},
+]}
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -16,6 +39,24 @@ FIXTURES = Path(__file__).parent / "fixtures"
 def led_circuit():
     from circuit_sketcher.circuit.schema import Circuit
     return Circuit.model_validate(copy.deepcopy(LED))
+
+
+@pytest.fixture
+def rc_circuit():
+    from circuit_sketcher.circuit.schema import Circuit
+    return Circuit.model_validate(copy.deepcopy(RC))
+
+
+@pytest.fixture
+def led_circuit_rated():
+    from circuit_sketcher.circuit.schema import Circuit
+    return Circuit.model_validate(copy.deepcopy(LED_RATED))
+
+
+@pytest.fixture
+def astable_circuit():
+    from circuit_sketcher.circuit.schema import Circuit
+    return Circuit.model_validate(copy.deepcopy(ASTABLE))
 
 
 @pytest.fixture

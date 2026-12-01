@@ -5,7 +5,9 @@ import httpx
 import pytest
 
 from circuit_sketcher.circuit.netlist import Op, build_netlist
-from circuit_sketcher.sim.client import SimError, run_netlist
+from circuit_sketcher.circuit.schema import AcCutoff, DutyCycle, Frequency, Spec
+from circuit_sketcher.circuit.specs import analyses_for, evaluate_spec
+from circuit_sketcher.sim.client import SimError, run_netlist, simulate
 
 pytestmark = pytest.mark.integration
 
@@ -37,6 +39,19 @@ def test_slow_simulation_is_cut_off_with_an_error():
     with pytest.raises(SimError, match="timeout"):
         run_netlist(netlist)
     assert time.monotonic() - start < 12
+
+
+def test_rc_end_to_end(rc_circuit):
+    spec = Spec(targets=(AcCutoff(in_node="in", out_node="out", target_hz=1000, tol=0.05),))
+    result = simulate(rc_circuit, analyses_for(rc_circuit, spec))
+    [res] = evaluate_spec(rc_circuit, spec, result)
+    assert res.passed, res.detail
+
+
+def test_op_amp_astable_end_to_end(astable_circuit):
+    spec = Spec(targets=(Frequency(node="out", target_hz=4550, tol=0.1), DutyCycle(node="out", target=0.5, tol=0.05)))
+    results = evaluate_spec(astable_circuit, spec, simulate(astable_circuit, analyses_for(astable_circuit, spec)))
+    assert all(r.passed for r in results), [r.detail for r in results]
 
 
 def test_worker_rejects_control():
