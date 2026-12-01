@@ -8,3 +8,6 @@ dist/
 .env
 evals/data/
 .superpowers/
+
+# Spike A: downloaded third-party CircuitJS build (GPL), recipe in docs/spikes/circuitjs-api.md
+spikes/circuitjs/build/
