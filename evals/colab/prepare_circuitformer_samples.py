@@ -255,7 +255,10 @@ def _scan_netlists(netlists: dict[str, str], images: dict[str, str], workdir: Pa
     supported = 0
     candidates: list[Candidate] = []
     for stem, repo_path in sorted(netlists.items()):
-        text = (workdir / repo_path).read_text(encoding="utf-8", errors="replace")
+        path = workdir / repo_path
+        if not path.is_file():  # not downloaded (--skip-download with a partial download)
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
         count = count_supported(text)
         if count is None or not 1 <= count <= MAX_COMPONENTS:
             continue
@@ -322,6 +325,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", default="photo_gate_samples", help="output directory")
     parser.add_argument("--workdir", default="cktformer_work", help="download cache directory")
     parser.add_argument("--max-workers", type=int, default=4, help="parallel downloads; lower it if rate limited")
+    parser.add_argument("--skip-download", action="store_true",
+                        help="use only the netlists already in --workdir (a partial download is enough for a sample)")
     return parser.parse_args(argv)
 
 
@@ -330,7 +335,8 @@ def main(argv: list[str] | None = None) -> None:
     workdir, out = Path(args.workdir), Path(args.out)
     _use_colab_token()
     grouped = _list_repo()
-    _download_netlists(workdir, args.max_workers)
+    if not args.skip_download:
+        _download_netlists(workdir, args.max_workers)
     candidates, counts = _scan_netlists(grouped[".cir"], grouped[".png"], workdir)
     unique = _dedupe(candidates)
     chosen = select_samples(unique, args.n, args.seed)
