@@ -1,0 +1,10 @@
+# Local tests only. Adds a non-internal network so the worker can be reached from
+# the host on 127.0.0.1:8001. Never use this file in production.
+services:
+  sim-worker:
+    networks: [simnet, devnet]
+    ports:
+      - "127.0.0.1:8001:8001"
+
+networks:
+  devnet: {}

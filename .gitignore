@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+evals/data/
+.superpowers/
+
+# Spike A: downloaded third-party CircuitJS build (GPL), recipe in docs/spikes/circuitjs-api.md
+spikes/circuitjs/build/

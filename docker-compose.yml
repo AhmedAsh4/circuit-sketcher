@@ -1,0 +1,19 @@
+services:
+  sim-worker:
+    build: ./sim-worker
+    networks: [simnet]
+    read_only: true
+    tmpfs:
+      - /work:size=64m
+      - /tmp:size=16m  # ngspice calls tmpfile()
+    cpus: "1.0"
+    mem_limit: 512m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # No env_file: the worker holds no secrets.
+
+networks:
+  simnet:
+    internal: true

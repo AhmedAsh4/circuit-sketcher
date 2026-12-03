@@ -1,0 +1,19 @@
+Title: * circuit-sketcher
+Date: Tue Dec  1 15:52:16  2026
+Command: ngspice-44.2, Build Sun Jan 12 08:19:15 UTC 2025
+Plotname: Operating Point
+Flags: real
+No. Variables: 5
+No. Points: 1       
+Variables:
+	0	v(vcc)	voltage
+	1	v(n1)	voltage
+	2	i(v_v1)	current
+	3	i(@d_d1[id])	current
+	4	i(@r_r1[i])	current
+Values:
+0		9.000000000000000e+00
+	2.047605462750360e+00
+	-1.479232880265881e-02
+	1.479551214674389e-02
+	1.479232880265881e-02

@@ -46,7 +46,7 @@ Anti-goals (failure even if it works)
 - create_agent prebuilt middleware includes `ModelFallbackMiddleware`, `ToolCallLimitMiddleware`, model call limits, human-in-the-loop, summarization, PII. No prebuilt per-user rate limit or spend cap found; those are custom middleware. (verified)
 - LangSmith regions: no migration between regions; one org cannot have workspaces in different regions. (verified) Basis for the multi-region README note.
 - CircuitJS JS API (`exportCircuit`, `importCircuit`, `getCircuitAsSVG`, `onanalyze`, `onupdate`) only works when the iframe is same-origin with the page. Loads circuits via `?cct=` / `?ctz=` URL params. GPL-2.0. (verified from repo) No per-element highlight API found.
-- Hosting: Oracle Always Free VM (assume ARM64 Ampere; all images must be arm64), Docker Compose, Caddy. Frontend, CircuitJS and API served from the VM on one origin under a free DuckDNS hostname (Q8).
+- Hosting: Oracle Always Free VM (assume ARM64 Ampere; all images must be arm64), Caddy. Frontend, CircuitJS and API served from the VM on one origin under a free DuckDNS hostname (Q8). v1 runs the API, Postgres and Caddy as native systemd services, with only the sim-worker in a container; v2 moves every service into Docker Compose (Q9).
 - Models: Gemini free tier (prompts used for training, quota per project), Groq free tier, local RX 9070 for offline evals.
 
 ## 4. Decisions (locked in conversation)
@@ -61,6 +61,7 @@ Anti-goals (failure even if it works)
 | Q6 | Anonymous access | Anonymous users draw and get live rule checks. Agent "Fix it" on gallery circuits plays back a recorded real run, labeled as a replay. Live agent runs need GitHub or Google sign-in, with a daily per-user quota. | Anonymous live runs limited by IP; sign-in for everything. |
 | Q8 | Hosting origin | Everything served by Caddy on the VM under one free DuckDNS hostname: React build, self-hosted CircuitJS, `/api`. Same origin, so SameSite=Lax cookies work, no CORS, Let's Encrypt TLS, $0. | Paid domain (~$10/yr); Cloudflare Pages with `/api` proxy (needs a domain, more moving parts). |
 | Q7 | Paid month | None. LCAE 3.1 (deployment, revision) and 4.4 (Insights) covered by README explanation and `langgraph dev` screenshots. | One Plus month in week 9; decide in week 8. |
+| Q9 | Releases | Two public releases, each with its own LinkedIn post. **v1.0** (end of week 9, after the LCAE and LangGraph courses): the full agent app; API, Postgres and Caddy as native systemd services; only the sim-worker is a container, because it is the sandbox. **v2.0** (after the owner's Docker course): the whole stack in Docker Compose, planned then so it applies what the course teaches. All configuration comes from environment variables from day one, so v2 is a packaging change, not a code change. v1 records baseline deploy numbers for v2's before and after. | Everything in Compose in v1 (v2 has no story); no containers in v1 (removes the sandbox from a public demo). |
 
 My calls (correct any of these):
 - C1. Converter, rules and netlist builder live in Python only. The browser sends raw CircuitJS text; the backend returns JSON, issues and coordinates. One source of truth, tested with pytest.
@@ -101,6 +102,10 @@ FastAPI  ── /check (no LLM, anonymous OK)
      ▲
  MCP server (same tools: check, simulate, snap_to_series)
 ```
+
+Process layout by release (Q9)
+- v1: Caddy, FastAPI (uvicorn under systemd, run by uv) and Postgres are native services on the VM. The sim-worker is the Plan 1 container on its internal network; FastAPI reaches it through the one published loopback port. Deploy is `deploy/deploy.sh <ref>`: it sends the code to the VM with `git archive` over SSH into a new release folder, runs `uv sync`, the web build and migrations, switches the `current` symlink and restarts the units. Rollback is redeploying the previous ref; the last 3 releases are kept.
+- v2: every box above is a Compose service. Only Caddy publishes ports. Postgres data sits in a named volume. Images are built in CI for arm64 and pulled by digest; rollback is the previous image tag.
 
 Request flows
 - Anonymous check: CircuitJS text, then `import`, then rule checks, then response with issues and coordinates. No model call, no trace (or sampled).
@@ -266,7 +271,8 @@ Trace budget: 5k base traces per month. `/check` is not traced. Experiments use 
 - Secrets: server-side `.env` only. Never in the web build or the sim worker. BYOK keys sent per request in a header, used in memory, never stored or logged (inputs masked in traces).
 - Quotas: per-user daily runs (start at 10), per-user daily token spend cap (custom middleware), global daily spend cap, global kill switch env flag. Anonymous users get `/check` with an IP rate limit and replays.
 - Uploads (photo phase): 5 MB cap, EXIF stripped, image moderation, auto-delete after 24 h, notice that photos go to Gemini free tier. Text returned by the vision model is treated as data; a middleware strips instruction-like text before it reaches the Designer.
-- Backups: nightly `pg_dump` to the VM's free object storage.
+- Backups: nightly `pg_dump` to the VM's free object storage. The same script works in v1 and v2; only the connection string changes.
+- Service hardening in v1: each systemd unit runs as its own non-root user with `NoNewPrivileges`, `ProtectSystem=strict` and a private `/tmp`. Postgres listens on loopback only. v2 replaces this with container users, read-only roots and per-service networks.
 - Multi-region: README design note only, based on the verified region facts in section 3.
 
 ## 10. Monitoring
@@ -316,7 +322,8 @@ Trace budget: 5k base traces per month. `/check` is not traced. Experiments use 
 circuit-sketcher/
   README.md  LICENSE (MIT)  NOTICE (CircuitJS GPL, models)
   AGENTS.md                 # agent house rules (always simulate before claiming success)
-  langgraph.json  pyproject.toml (uv)  docker-compose.yml  Caddyfile  .env.example
+  langgraph.json  pyproject.toml (uv)  docker-compose.yml (v1: sim-worker only)  .env.example
+  deploy/       Caddyfile  systemd/*.service  deploy.sh  backup.sh   (v1; v2 adds Dockerfiles and grows docker-compose.yml)
   src/circuit_sketcher/
     circuit/    schema.py units.py rules.py netlist.py edits.py specs.py
     circuitjs/  export.py import_.py layout.py
@@ -343,14 +350,18 @@ Demo live at the end of week 3. Evals from week 1. Each week ends with its exit 
 | Week | Build | Exit check |
 |---|---|---|
 | 1 | Circuit schema, units, rules, netlist builder, sim-worker, fault generator, LangSmith `rule-faults` (50) with code evaluators. Spikes: self-hosted CircuitJS API, CGHD photo gate, free-plan feature check. | `pytest` green; 50 faulty circuits detected by rules with exact labels; sim-worker runs an RC filter from JSON; photo gate number recorded |
-| 2 | CircuitJS export and import, round-trip tests on CircuitJS example circuits, `/check`, highlight snapshot UI | Round trip passes on all supported example circuits; drawing an LED without a resistor shows a marker within 1 s |
-| 3 | Arm 1 with middleware and approval interrupt, StateGraph and reducers, Postgres checkpointer, streaming, replays, deploy to VM | Public URL: anonymous draw, check and replay work; E1 arm 1 baseline on `rule-faults` |
+| 2 | CircuitJS export and import, round-trip tests on CircuitJS example circuits, `/check`, highlight snapshot UI, public check-only deploy on the VM as native services (Q9) | Round trip passes on all supported example circuits; drawing an LED without a resistor shows a marker within 1 s, locally and on the public URL |
+| 3 | Arm 1 with middleware and approval interrupt, StateGraph and reducers, Postgres checkpointer, streaming, replays, Postgres and backups added to the week-2 deploy | Public URL: anonymous draw, check and replay work; E1 arm 1 baseline on `rule-faults` |
 | 4 | OAuth, authorization, quotas, spend caps, kill switch, live runs, undo and fork, Store, thread lock, MCP server | Signed-in user fixes own circuit live; undo works; second request during a run gets 409 |
 | 5 | Arm 2 deepagents, `simulate` tool with offloading, AGENTS.md, skills, analyst subagent, `spec-tasks` (60) | Arm 2 scored on both datasets; E3 run |
 | 6 | Arm 3 supervisor, Send fan-out, Verifier with Monte Carlo; full E1; router follows the winner | Published E1 table; router config committed |
 | 7 | Online feedback, sampled judge, annotation queue and alignment, alerts (or cron fallback), cost per successful design, regressions dataset, E2 with local model | Alignment score recorded; an alert fires in a forced test |
-| 8 | Photo phase if the week-1 gate passed (confirm-parts interrupt, upload safety); otherwise write up the gate result and use the week as buffer | Gate decision documented |
-| 9 | Buffer, README, design notes, `langgraph dev` recording (assistants, double texting, Studio), demo video, post | A stranger completes the 2-minute flow unaided |
+| 8 | Photo path cut by the week-1 gate (7 of 53, 13.2%, see `docs/spikes/photo-gate.md`). Write up the gate result; the rest of the week is buffer | Gate write-up committed |
+| 9 | Buffer, README, design notes, `langgraph dev` recording (assistants, double texting, Studio), demo video. Record v1 deploy baseline (steps, deploy time, rollback time, fresh-VM setup time) in `docs/design-notes/deploy-baseline.md`. Tag `v1.0`, post 1 | A stranger completes the 2-minute flow unaided; baseline numbers committed |
+
+After v1.0 (not scheduled by week):
+- **v2.0, container release**, planned after the owner's Docker course so the plan uses its material. Scope: Compose for every service; multi-stage arm64 builds; non-root users, read-only roots, healthchecks; a named Postgres volume; per-trust-zone networks; images built, scanned and pushed to GHCR in CI and pulled by digest; one-command deploy and rollback by image tag. Exit check: the same e2e suite passes against the Compose stack, and `docs/design-notes/deploy-baseline.md` gains the v2 column. Tag `v2.0`, post 2 with the before and after.
+- **v3, optional**, only if the owner takes a Kubernetes course: the v2 images on k3s on the same VM (the free A1 shape allows 4 cores and 24 GB). Not planned until then.
 
 ## 14. Week 1, day by day
 
@@ -383,6 +394,7 @@ Demo live at the end of week 3. Evals from week 1. Each week ends with its exit 
 | Narrow audience | The CV story is the agent engineering and benchmark, not circuits |
 | Team loses the benchmark | Publish it; the router uses the winner |
 | Gemini free tier changes | Fallback middleware to Groq, BYOK path |
+| v1 native deploy becomes rework in v2 | Config only through environment variables; deploy steps kept in one script; the rework is the point of post 2 |
 
 ## 17. Left to the builder
 
