@@ -66,6 +66,14 @@ Dataset chosen for the photo gate (Task 11): CircuitFormer (60 samples drawn, 53
   - Failures: every `short_source` example (expected by the plan), plus one `noninverting` `detach_pin` and one `noninverting` `lift_ground` example. The plan lists only `short_source` and `lift_ground`, so the `noninverting` `detach_pin` failure is outside its list.
 - SDK evaluator signature notes: langsmith 0.16.3. Plain functions `(outputs, reference_outputs) -> {"key", "score"}` work as documented, no adaptation needed. `Client.list_runs` is deprecated (removal after Jan 31, 2027) and only used in a throwaway check, not in the repo scripts.
 
+## Task 6 worker checks (production compose file, run 2026-12-03)
+
+- No egress: `docker compose exec sim-worker python -c "urllib.request.urlopen('https://example.com', timeout=3)"` failed with `URLError: Temporary failure in name resolution`.
+- Environment: the only variable name matching KEY, TOKEN, SECRET or PASS is `GPG_KEY`, set by the `python:3.12-slim` base image. It is a public fingerprint used to verify Python releases, not a secret, and the simulation child process does not receive it. Accepted as an exception to the plan's literal "no variable containing KEY" check.
+- Container settings (from `docker inspect`): read-only root filesystem, 1 CPU, 512 MiB memory, 64 processes, tmpfs `/tmp` and `/work`, internal network with no gateway, no published ports.
+- arm64: `docker buildx build --platform linux/arm64 sim-worker` succeeds.
+- Integration tests with the worker up: 8 passed.
+
 ## Open items
 
 - LangSmith online evaluators: pricing table says not available on Developer, other sources say available. Check in the account.
