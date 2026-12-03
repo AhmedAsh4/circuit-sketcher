@@ -59,3 +59,11 @@ def test_worker_rejects_control():
     body = r.json()
     assert body["ok"] is False
     assert "line 2" in body["error"]
+
+
+def test_worker_rejects_ng_script_first_line():
+    # ngspice treats a deck whose first line starts *ng_script as a command script
+    r = httpx.post(f"{BASE_URL}/simulate", json={"netlist": "*ng_script\nshell printf PWN%sED X\n.end"}, timeout=12)
+    body = r.json()
+    assert body["ok"] is False
+    assert "line 1" in body["error"]

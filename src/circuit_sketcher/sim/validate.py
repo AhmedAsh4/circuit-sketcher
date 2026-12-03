@@ -14,6 +14,9 @@ def _problem(line: str) -> str | None:
     if "`" in line or "$(" in line:
         return "contains a shell escape"
     s = line.strip().lower()
+    if s.startswith(("*#", "*ng")):
+        # ngspice runs "*#" lines as commands and treats a deck starting "*ng_script" as a command script
+        return "comment lines may not start with *# or *ng"
     if not s or s.startswith("*"):
         return None
     if s.startswith("."):
