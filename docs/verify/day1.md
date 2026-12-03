@@ -2,7 +2,7 @@
 
 Fill every line. Anything `not available` is copied into "Open items" at the bottom.
 
-Filled in on 2026-12-03 from public pages, not from the account UI. Where a number came from a third party, or where pages disagree, the line says so. Items marked "needs account check" are in "Open items".
+Filled in on 2026-12-03 from public pages, not from the account UI. Where a number came from a third party, or where pages disagree, the line says so. Items marked "needs account check" are in "Owner checks, due before Plan 7". Decisions taken on these items are in [docs/rulings.md](../rulings.md).
 
 ## 1. LangSmith free plan (Developer)
 
@@ -74,16 +74,19 @@ Dataset chosen for the photo gate (Task 11): CircuitFormer (60 samples drawn, 53
 - arm64: `docker buildx build --platform linux/arm64 sim-worker` succeeds.
 - Integration tests with the worker up: 8 passed.
 
+## Owner checks, due before Plan 7
+
+- [ ] LangSmith online evaluators: pricing table says not available on Developer, other sources say available. Check in the account.
+- [ ] LangSmith alerts: not in the pricing table. Check in the account.
+- [ ] LangSmith evaluator alignment (Tuned Evaluators): not available on Developer per the pricing page. Confirm in the account.
+- [ ] Screenshots for section 1: none taken (no signed-in access).
+- [ ] Gemini free-tier RPM, RPD and TPM for `gemini-3.8-flash`: copy from https://aistudio.google.com/rate-limit.
+- [ ] Groq free-tier limits: confirm on the account limits page.
+- [ ] LangSmith overage price: confirm in Settings, Billing.
+
 ## Open items
 
-- LangSmith online evaluators: pricing table says not available on Developer, other sources say available. Check in the account.
-- LangSmith alerts: not in the pricing table. Check in the account.
-- LangSmith evaluator alignment (Tuned Evaluators): not available on Developer per the pricing page. Confirm in the account.
-- Screenshots for section 1: none taken (no signed-in access).
-- Gemini free-tier RPM, RPD and TPM for `gemini-3.8-flash`: copy from https://aistudio.google.com/rate-limit.
-- Groq free-tier limits: confirm on the account limits page.
-- LangSmith overage price: confirm in Settings, Billing.
 - Gemini free tier uses content to improve Google products: do not send user uploads on the free tier.
 - CGHD: licence mismatch between Zenodo and Hugging Face, and the count of samples with `.asc` netlists is unknown.
 - Sketch2Sim and Masala-CHAI: no dataset licence or repository found.
-- Worker image: the base image sets a public `GPG_KEY` variable, which the plan's literal "no KEY variable" check would flag. Accepted as harmless, see the rulings list.
+- Worker image: the base image sets a public `GPG_KEY` variable, which the plan's literal "no KEY variable" check would flag. Accepted as harmless, see [docs/rulings.md](../rulings.md).
