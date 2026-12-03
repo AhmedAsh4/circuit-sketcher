@@ -66,3 +66,9 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The gallery circuits carry hand layouts in `scripts/build_gallery.py`. Auto layout drew them with crossing diagonal wires.
 - 2026-12-03: The About page opens in the side panel from a header link. There is no router for one extra view. The source link points at the pinned commit, since upstream has no tags.
 - 2026-12-03: The web unit tests run in Node with fake iframes, so no jsdom dependency was added.
+- 2026-12-03: The web tests use `happy-dom` (owner's choice) for `DOMParser`, set per file so the other tests stay on Node.
+- 2026-12-03: The check loop counts requests sent, not triggers. CircuitJS calls `onanalyze` more than once per change, and a trigger with an unchanged drawing used to drop the answer already in flight. Only a new request aborts the old one.
+- 2026-12-03: The live-check e2e measures its 1 s deadlines on the page's own clock (Date.now when `CircuitJS1` is set, and when each list item appears). Playwright's polling added about 0.5 to 2 s.
+- 2026-12-03: The live-check e2e points `SIM_WORKER_URL` at the API itself (no `/simulate`, an instant 404). A closed port takes about 2 s to refuse on Windows.
+- 2026-12-03: The sim-off note shows whenever `sim.ok` is false with components drawn, as the plan defines it. That includes a sim skipped because of a static error, so its copy "Simulation unavailable" can overstate. Open question.
+- 2026-12-03: `vite preview` gets the same `/api` proxy; `API_TARGET` overrides the target for the e2e test.

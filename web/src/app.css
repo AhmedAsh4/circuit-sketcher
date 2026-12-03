@@ -8,3 +8,11 @@ main iframe { flex: 1; border: 0; }
 aside { width: 22rem; overflow: auto; padding: 1rem; border-left: 1px solid #ddd; }
 .link { background: none; border: 0; color: #0645ad; cursor: pointer; text-decoration: underline; margin-left: auto; }
 .about pre { font-size: 0.75rem; white-space: pre-wrap; }
+.issues { padding-left: 1.2rem; }
+.issues li { margin: 0.4rem 0; }
+.issues li.error { color: #b00; }
+.issues li.warning { color: #8a5a00; }
+.issues li.ok { color: #176c2e; list-style: none; margin-left: -1.2rem; }
+.note { font-size: 0.85rem; color: #555; }
+.snapshot { width: 100%; background: #000; margin-top: 1rem; }
+[role="alert"] { color: #b00; }
