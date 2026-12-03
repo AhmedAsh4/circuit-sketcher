@@ -48,6 +48,18 @@ def test_rc_end_to_end(rc_circuit):
     assert res.passed, res.detail
 
 
+@pytest.mark.parametrize("vee", [12.0, 13.16])
+def test_op_amp_follower_converges(make, vee):
+    # 100% feedback made the old hard-clipped 1e5 gain model jump between rails in .op.
+    c = make([("V1", "vsource", {"p": "vcc", "n": "0"}, {"dc": 12.0}),
+              ("V2", "vsource", {"p": "0", "n": "vee"}, {"dc": vee}),
+              ("V3", "vsource", {"p": "in", "n": "0"}, {"dc": 0.1}),
+              ("U1", "opamp", {"inp": "in", "inn": "fb", "out": "out", "vcc": "vcc", "vee": "vee"}, {}),
+              ("R1", "resistor", {"a": "out", "b": "fb"}, {"r": 10000.0})])
+    op = simulate(c, [Op()]).op
+    assert abs(op.get("v(out)", op.get("out")) - 0.1) < 1e-3
+
+
 def test_op_amp_astable_end_to_end(astable_circuit):
     spec = Spec(targets=(Frequency(node="out", target_hz=4550, tol=0.1), DutyCycle(node="out", target=0.5, tol=0.05)))
     results = evaluate_spec(astable_circuit, spec, simulate(astable_circuit, analyses_for(astable_circuit, spec)))
