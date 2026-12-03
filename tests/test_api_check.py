@@ -1,0 +1,76 @@
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from circuit_sketcher.api import app as app_module
+from circuit_sketcher.circuitjs.xml_import import MAX_BYTES
+
+BILLION_LAUGHS = ('<?xml version="1.0"?><!DOCTYPE cir [<!ENTITY a "aaaaaaaaaa">'
+                  '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>'
+                  '<cir>&c;</cir>')
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(app_module, "SIM", None)  # unit tests never reach the worker
+    app_module.app.state.limiter = app_module.RateLimiter()
+    return TestClient(app_module.app)
+
+
+def post(client, xml):
+    return client.post("/api/check", json={"circuitjs": xml})
+
+
+def test_health(client):
+    assert client.get("/api/health").json() == {"ok": True}
+
+
+def test_check_shape(client, fixture_text):
+    r = post(client, fixture_text("circuitjs/led_no_resistor.xml"))
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"circuit", "issues", "sim"}
+    assert body["sim"] == {"ok": False, "error": None}
+    assert [i["code"] for i in body["issues"]] == ["LED_NO_RESISTOR"]
+    issue = body["issues"][0]
+    assert set(issue) >= {"code", "severity", "components", "nodes", "message", "coords"}
+    assert all(len(xy) == 2 for xy in issue["coords"])
+    assert body["circuit"]["components"]
+
+
+def test_too_large(client):
+    r = client.post("/api/check", content=b"x" * (MAX_BYTES + 1), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_unreadable_circuit(client):
+    r = post(client, "<html/>")
+    assert r.status_code == 422 and r.json() == {"detail": "not a CircuitJS circuit"}
+
+
+@pytest.mark.parametrize("body", [b"not json", b"[]", json.dumps({"circuitjs": 5}).encode(), b"{}"])
+def test_bad_body(client, body):
+    r = client.post("/api/check", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+
+def test_rate_limited(client, fixture_text):
+    xml = fixture_text("circuitjs/led_ok.xml")
+    codes = [post(client, xml).status_code for _ in range(9)]
+    assert codes[:8] == [200] * 8 and codes[8] == 429
+
+
+def test_billion_laughs_is_fast_422(client):
+    t = time.monotonic()
+    r = post(client, BILLION_LAUGHS)
+    assert r.status_code == 422 and time.monotonic() - t < 0.1
+
+
+def test_limiter_refills():
+    limiter = app_module.RateLimiter(rate=4, burst=8)
+    assert all(limiter.allow("ip", now=0.0) for _ in range(8))
+    assert not limiter.allow("ip", now=0.0)
+    assert limiter.allow("ip", now=0.25) and not limiter.allow("ip", now=0.25)
+    assert limiter.allow("other", now=0.0)

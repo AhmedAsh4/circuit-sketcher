@@ -79,3 +79,9 @@ def test_worker_rejects_ng_script_first_line():
     body = r.json()
     assert body["ok"] is False
     assert "line 1" in body["error"]
+
+
+def test_check_led_ok_with_sim(fixture_text):
+    from circuit_sketcher.check import run_check
+    r = run_check(fixture_text("circuitjs/led_ok.xml"))
+    assert r.sim_ok is True and r.sim_error is None and r.issues == []

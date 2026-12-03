@@ -21,7 +21,7 @@ def test_led_ok_matches_hand_built(fixture_text, led_circuit):
 
 def test_led_params(fixture_text):
     d = import_circuitjs(cjs(fixture_text, "led_ok")).circuit.component("D1")
-    assert d.params == {"vf": 2.0, "if_max": 0.01, "color": "red"}
+    assert d.params == {"vf": 2.0, "if_max": 0.02, "color": "red"}
 
 
 def test_ac_source(fixture_text):

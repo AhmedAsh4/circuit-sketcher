@@ -20,8 +20,9 @@ RETURN = "w 96 224 224 224 0\n"
 # s: switch, flags position momentary. 404: fuse, flags resistance i2t heat blown.
 # R: rail (one post), same fields as v. a: op-amp, flags max min.
 CASES = {
+    # LED max current 0.02 so the 14.9 mA through 470 ohms is within its rating (if_max = mbc).
     "led_ok": "v 96 224 96 96 0 0 40 9 0 0 0.5\nr 96 96 224 96 0 470\n"
-              "162 224 96 224 224 2 default-led 1 0 0 0.01\n" + RETURN + GROUND,
+              "162 224 96 224 224 2 default-led 1 0 0 0.02\n" + RETURN + GROUND,
     "led_no_resistor": "v 96 224 96 96 0 0 40 9 0 0 0.5\nw 96 96 224 96 0\n"
                        "162 224 96 224 224 2 default-led 1 0 0 0.01\n" + RETURN + GROUND,
     "rc_lowpass_ac": "v 96 224 96 96 0 1 1000 5 0 0 0.5\nr 96 96 224 96 0 1000\n"

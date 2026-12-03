@@ -51,3 +51,11 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The example corpus is `ts/public/circuits/` in the pinned checkout (373 files, the build's example menu). The checkout's `auto-tests/` circuits are upstream test inputs, not examples.
 - 2026-12-03: The corpus check is one test that collects every failure and prints the summary, not one test per file, so `-s` prints one summary.
 - 2026-12-03: The importer skips a fixed set of no-position entries: `o`, `adj` and `h` (captured in `divider_extras.xml`) and the model tags `mm`, `rlm`, `ccm`, `tm`, `clm`, `dm` (seen in the corpus). Any other entry with no position is still an import error, so a malformed part is never dropped silently.
+- 2026-12-03: `led_ok` is recaptured with LED max current 0.02 (was 0.01, from the spike's LED line). With `if_max = mbc` as the plan maps it, 9 V through 470 ohms (14.9 mA) was over a 10 mA rating, so the plan's "led_ok gives no issues" could not hold. 0.02 is the importer default and the plan's hand-built `if_max`. `test_led_params` now expects 0.02.
+- 2026-12-03: The 413 limit applies to the whole JSON body at `MAX_BYTES`, as the plan says. JSON escaping of the XML's quotes makes the largest accepted circuit a little smaller than `MAX_BYTES`.
+- 2026-12-03: The rate limit keys on the socket peer address until Task 12 adds the proxy rule.
+- 2026-12-03: `run_check` skips the sim when the circuit has no `vsource` or `isource`, giving `sim_ok = False` with no error, the same as for a static error.
+- 2026-12-03: The sim executor has 8 threads. A sim past its budget keeps its thread until the worker client's 12 s timeout.
+- 2026-12-03: The API serves no OpenAPI docs pages (`docs_url`, `redoc_url`, `openapi_url` off), since the app has two routes and no public API users.
+- 2026-12-03: A body that is not JSON with a string `circuitjs` gets a 422 with a plain `detail`, like an unreadable circuit.
+- 2026-12-03: The rate limiter drops refilled buckets once it tracks over 10,000 clients, so its memory stays bounded.
