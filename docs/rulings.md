@@ -38,5 +38,13 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The op-amp gain `ga` is not imported. The netlist's op-amp model has a fixed gain of 1e5.
 - 2026-12-03: Hidden op-amp supply nodes are `vp_<id>` and `vn_<id>` with the op-amp id in lowercase (`vp_u1`), as the plan names them.
 - 2026-12-03: FLOATING_NODE skips a node when every part on it is hidden, and leaves hidden ids out of an issue's components. NO_GROUND still sees the ground that hidden supplies reach, since the plan limits the hidden rule to SHORT_SOURCE and FLOATING_NODE.
-- 2026-12-03: `noninverting_amp` vs `TEMPLATES["noninverting"]`: both sides drop their supply sources before `netlist_match`, because the template's vee source points the other way (0 to vee at +12 against vn_u1 to 0 at -12).
+- 2026-12-03: The negative hidden op-amp supply points from ground to `vn_<id>` with dc = -mi, the same orientation as a hand-built split supply, so `noninverting_amp` matches `TEMPLATES["noninverting"]` with no sources dropped. Done in Task 7 so exports round-trip.
 - 2026-12-03: The BJT import test uses hand-written XML with `pn` and `be`, the names in the spike's captured NPN export, rather than a new fixture.
+- 2026-12-03: An imported rail's layout box runs from its post to its far end, reversed from the XML, so the export draws it as a `v` whose ground end is not on the rail's node.
+- 2026-12-03: Export folds a visible source into the op-amp's `ma`/`mi` when it runs from ground to a node that only op-amp supply pins use; otherwise `ma`/`mi` default to 15 and -15.
+- 2026-12-03: An AC-only source (no `sine`) exports with `fr=1000`, since CircuitJS needs a frequency and the schema has none.
+- 2026-12-03: Kinds with no CircuitJS mapping (`isource`, `timer555`) and pulse sources make export raise ValueError rather than drop a part silently.
+- 2026-12-03: `pnp` exports as `pn=-1`; a missing `beta` exports as `be=100`.
+- 2026-12-03: LEDs export with `f="2"`, the flags every captured LED has. Multi-pin parts export with flags 0, so a mirrored import comes back unmirrored with the same netlist.
+- 2026-12-03: Auto layout puts two-pin parts vertically on a 128 px grid, 8 per row, below any kept layout; BJTs and op-amps go on their own row below.
+- 2026-12-03: The upstream page registers `service-worker.js`, which the build does not ship, so every load logs a 404. The export e2e test listens for console errors only after load. Revisit when the web shell (Task 10) embeds the build.

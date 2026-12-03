@@ -105,20 +105,12 @@ def test_noninverting_amp_matches_template(fixture_text):
     r = import_circuitjs(cjs(fixture_text, "noninverting_amp"))
     c = r.circuit
     assert len(c.hidden) == 2
-    # The template models supplies as V1 (vcc to 0, +12) and V2 (0 to vee, +12). Import models
-    # them as hidden sources from vp_u1 and vn_u1 to 0 with dc = ma and dc = mi. Same circuit,
-    # opposite orientation for vee, so both sides drop their supply sources before comparing.
-    template = TEMPLATES["noninverting"]
-    supplies = {template.component("U1").pins[p] for p in ("vcc", "vee")}
-
-    def drop(circuit, ids):
-        return circuit.model_copy(update={"components": tuple(x for x in circuit.components if x.id not in ids),
-                                          "hidden": ()})
-
-    template_supplies = {x.id for x in template.components if x.kind == "vsource" and set(x.pins.values()) & supplies}
-    assert netlist_match(drop(c, set(c.hidden)), drop(template, template_supplies))
+    # The template models supplies as V1 (vcc to 0, +12) and V2 (0 to vee, +12). Import gives
+    # hidden sources in the same orientation (vp_u1 to 0 at ma, 0 to vn_u1 at -mi), so the
+    # comparison needs no dropping: netlist_match does not look at which parts are hidden.
+    assert netlist_match(c, TEMPLATES["noninverting"])
     u = c.component("U1")
-    assert {c.component(h).params["dc"] for h in c.hidden} == {12.0, -12.0}
+    assert [c.component(h).params["dc"] for h in c.hidden] == [12.0, 12.0]
     assert {u.pins["vcc"], u.pins["vee"]} == {"vp_u1", "vn_u1"}
 
 

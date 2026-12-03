@@ -160,7 +160,10 @@ def _parts(e: _Element) -> list[_Part] | None:
         return [_Part("vsource", {"n": e.a, "p": e.b}, params, e.box)] if params else None
     if e.tag == TAG_RAIL:
         params = _source_params(e)
-        return [_Part("vsource", {"p": e.a, "n": GROUND}, params, e.box)] if "dc" in params else None
+        # The box runs n to p like a `v`, so (x2, y2) is the rail's post and the export can draw
+        # it as a source without putting its ground end on the rail's node.
+        box = Box(x1=e.x2, y1=e.y2, x2=e.x1, y2=e.y1)
+        return [_Part("vsource", {"p": e.a, "n": GROUND}, params, box)] if "dc" in params else None
     if e.tag in (TAG_BJT, TAG_OPAMP):
         try:
             pins: dict[str, Post | str] = dict(posts(e.tag, e.x1, e.y1, e.x2, e.y2, e.flags))
@@ -240,11 +243,13 @@ def import_circuitjs(xml: str) -> ImportResult:
         if part.supplies is not None:
             # CircuitJS op-amps have internal rails, not supply pins: model them as two hidden sources.
             suffix = cid.lower()
+            # The negative one points from ground to vn with dc = -mi, the same orientation a
+            # hand-built split supply uses, so the two compare equal.
             pins.update(vcc=f"vp_{suffix}", vee=f"vn_{suffix}")
-            for supply_node, volts in zip((pins["vcc"], pins["vee"]), part.supplies):
+            ma, mi = part.supplies
+            for p, n, volts in ((pins["vcc"], GROUND, ma), (GROUND, pins["vee"], -mi)):
                 sid = next_id("vsource")
-                components.append({"id": sid, "kind": "vsource", "pins": {"p": supply_node, "n": GROUND},
-                                   "params": {"dc": volts}})
+                components.append({"id": sid, "kind": "vsource", "pins": {"p": p, "n": n}, "params": {"dc": volts}})
                 hidden.append(sid)
         components.append({"id": cid, "kind": part.kind, "pins": pins, "params": part.params})
         layout[cid] = part.box
