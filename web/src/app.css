@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header { display: flex; align-items: center; gap: 1.5rem; padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; }
+header h1 { font-size: 1.2rem; margin: 0; }
+main { flex: 1; display: flex; min-height: 0; }
+main iframe { flex: 1; border: 0; }
+aside { width: 22rem; overflow: auto; padding: 1rem; border-left: 1px solid #ddd; }
+.link { background: none; border: 0; color: #0645ad; cursor: pointer; text-decoration: underline; margin-left: auto; }
+.about pre { font-size: 0.75rem; white-space: pre-wrap; }

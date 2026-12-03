@@ -59,3 +59,10 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The API serves no OpenAPI docs pages (`docs_url`, `redoc_url`, `openapi_url` off), since the app has two routes and no public API users.
 - 2026-12-03: A body that is not JSON with a string `circuitjs` gets a 422 with a plain `detail`, like an unreadable circuit.
 - 2026-12-03: The rate limiter drops refilled buckets once it tracks over 10,000 clients, so its memory stays bounded.
+- 2026-12-03: The Vite template was scaffolded in a scratch folder and copied in, since `web/` already held the CircuitJS build. Demo content was dropped. The template's `oxlint` setup stays.
+- 2026-12-03: The iframe src is `/circuitjs/<entry>?cct=`. With no start circuit, CircuitJS loads its default example after `CircuitJS1` is ready, which replaced the first gallery import. An empty `cct` makes it read an empty circuit before the API exists.
+- 2026-12-03: The Vite dev server binds 127.0.0.1, by the same IPv6 rule as the worker URL.
+- 2026-12-03: Upstream's production `main.ts` registers `service-worker.js`, which only upstream's `dist.sh` generates, so every load logs one console error (a 404 under Caddy, an HTML MIME error under Vite). Left as is, so the build stays "one patch" as the About copy says. Without a worker there is no offline cache, which this app does not want. Open question for the owner.
+- 2026-12-03: The gallery circuits carry hand layouts in `scripts/build_gallery.py`. Auto layout drew them with crossing diagonal wires.
+- 2026-12-03: The About page opens in the side panel from a header link. There is no router for one extra view. The source link points at the pinned commit, since upstream has no tags.
+- 2026-12-03: The web unit tests run in Node with fake iframes, so no jsdom dependency was added.
