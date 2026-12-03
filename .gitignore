@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+web/public/circuitjs/
 .venv/
 .env
 evals/data/

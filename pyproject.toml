@@ -11,7 +11,12 @@ dependencies = ["pydantic>=2", "httpx"]
 evals = ["langsmith", "networkx", "google-genai"]
 
 [dependency-groups]
-dev = ["pytest", "circuit-sketcher[evals]"]  # the tests import networkx and the eval modules
+dev = [
+    "pytest",
+    "circuit-sketcher[evals]",
+    "playwright>=1.65.3",
+    "pytest-playwright>=0.10.0",
+]  # the tests import networkx and the eval modules
 
 [build-system]
 requires = ["hatchling"]
@@ -26,5 +31,6 @@ pythonpath = ["."]
 markers = [
     "integration: needs the sim worker running",
     "network: needs internet access or API keys",
+    "e2e: needs the CircuitJS build in web/public/circuitjs and a browser",
 ]
-addopts = "-m 'not integration and not network'"
+addopts = "-m 'not integration and not network and not e2e'"

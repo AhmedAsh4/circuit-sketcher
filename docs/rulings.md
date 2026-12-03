@@ -20,3 +20,9 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The op-amp subcircuit now clips with `tanh`, which has a nonzero slope everywhere, so Newton converges for followers. All four noninverting fault examples now simulate.
 - 2026-12-03: The op-amp subcircuit adds a 1 uV input offset that decays over 1 us. With symmetric rails, the astable's .op lands on its unstable middle point and the smooth model would sit there forever in .tran; the kick starts oscillation deterministically. It moves .op results by at most about 1 uV times the closed-loop gain.
 - 2026-12-03: The op-amp fix is its own commit, ahead of the Task 0 docs commit, so the code change is not hidden in a docs commit.
+- 2026-12-03: CircuitJS ref is commit `602b43a` (newest `master`, "5.0.6ts"). Upstream has no tags or releases, so the plan's fallback applies.
+- 2026-12-03: The patch removes only the Dropbox `<script>` line. The HTML comment above it stays, so the patch is exactly one removed line.
+- 2026-12-03: The build script copies `COPYING.txt`, `NOTICE.md`, the patch and `VERSION` into `web/public/circuitjs/`, so the license, source link and changes ship with the build.
+- 2026-12-03: The upstream build also writes its example circuits under `circuitjs/circuits/`. They are served (GPL, with the build) but never committed, since `web/public/circuitjs/` is gitignored.
+- 2026-12-03: Browser helpers shared by e2e tests and the capture and probe scripts live in `scripts/cjs_browser.py` (static server, host page with the iframe, import then export). Not in the plan's file list; it is internal test tooling, not a public interface.
+- 2026-12-03: The build script sets `core.autocrlf=false` in the fetched checkout so the patch applies the same on Windows and Linux.
