@@ -47,3 +47,13 @@ def test_other_injection_shapes_rejected(mutate, field):
     with pytest.raises(ValidationError) as err:
         Circuit.model_validate(d)
     assert field in str(err.value)
+
+
+def test_hidden_unknown_id_rejected():
+    d = {**copy.deepcopy(LED), "hidden": ["V9"]}
+    with pytest.raises(ValidationError, match="hidden"):
+        Circuit.model_validate(d)
+
+
+def test_hidden_known_id_accepted():
+    assert Circuit.model_validate({**copy.deepcopy(LED), "hidden": ["V1"]}).hidden == ("V1",)

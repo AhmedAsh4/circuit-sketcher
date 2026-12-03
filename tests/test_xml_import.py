@@ -98,3 +98,36 @@ def test_size_caps():
 def test_empty_circuit():
     r = import_circuitjs('<cir f="1" ts="0.000005" ic="10.2" cb="50" pb="50" vr="5" mts="5e-11"/>')
     assert r.circuit.components == () and r.unsupported_nodes == frozenset()
+
+
+def test_noninverting_amp_matches_template(fixture_text):
+    from evals.templates import TEMPLATES
+    r = import_circuitjs(cjs(fixture_text, "noninverting_amp"))
+    c = r.circuit
+    assert len(c.hidden) == 2
+    # The template models supplies as V1 (vcc to 0, +12) and V2 (0 to vee, +12). Import models
+    # them as hidden sources from vp_u1 and vn_u1 to 0 with dc = ma and dc = mi. Same circuit,
+    # opposite orientation for vee, so both sides drop their supply sources before comparing.
+    template = TEMPLATES["noninverting"]
+    supplies = {template.component("U1").pins[p] for p in ("vcc", "vee")}
+
+    def drop(circuit, ids):
+        return circuit.model_copy(update={"components": tuple(x for x in circuit.components if x.id not in ids),
+                                          "hidden": ()})
+
+    template_supplies = {x.id for x in template.components if x.kind == "vsource" and set(x.pins.values()) & supplies}
+    assert netlist_match(drop(c, set(c.hidden)), drop(template, template_supplies))
+    u = c.component("U1")
+    assert {c.component(h).params["dc"] for h in c.hidden} == {12.0, -12.0}
+    assert {u.pins["vcc"], u.pins["vee"]} == {"vp_u1", "vn_u1"}
+
+
+def test_bjt_maps_type_and_beta():
+    # Attribute names pn and be from the spike's captured NPN export.
+    xml = ('<cir><t x="400 400 432 400" f="0" pn="1" be="150" mo="default"/>'
+           '<t x="400 500 432 500" f="1" pn="-1" be="80" mo="default"/></cir>')
+    c = import_circuitjs(xml).circuit
+    q1, q2 = c.component("Q1"), c.component("Q2")
+    assert (q1.kind, q1.params, q2.kind, q2.params) == ("npn", {"beta": 150.0}, "pnp", {"beta": 80.0})
+    # Q1 is r0 unmirrored: b at (400,400), c at (432,384), e at (432,416); all separate nodes.
+    assert len({q1.pins["b"], q1.pins["c"], q1.pins["e"]}) == 3

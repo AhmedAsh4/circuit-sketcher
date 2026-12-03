@@ -32,3 +32,11 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: Sources and rails with a waveform other than DC (0) or AC (1) are imported as unsupported parts, not guessed.
 - 2026-12-03: A drawn value the schema rejects (for example a 0 ohm resistor) makes the whole import fail with a plain 422 message, not a silent drop.
 - 2026-12-03: Node names count only posts that touch a part, an unsupported part or a ground, so a wire with a loose end does not use up a name.
+- 2026-12-03: Probe flag scan: bit 1 mirrors both the BJT and the op-amp; bit 2 narrows the op-amp's inputs from +-16 to +-8. So the probe also covers the narrow op-amp (flags 2 and 3), giving 48 observation files named `<tag>_L<length>_<rotation>[m][s].json` (two lengths per part) instead of the plan's `<tag>_<orientation>.json`.
+- 2026-12-03: Diagonal BJTs and op-amps were not probed. `geometry.posts` applies the same perpendicular formula and rounds to whole pixels.
+- 2026-12-03: The schema now lets `npn` and `pnp` take a positive `beta`, because the plan maps `be` to `beta`. The netlist still uses its fixed BJT model (BF=200), not `beta`.
+- 2026-12-03: The op-amp gain `ga` is not imported. The netlist's op-amp model has a fixed gain of 1e5.
+- 2026-12-03: Hidden op-amp supply nodes are `vp_<id>` and `vn_<id>` with the op-amp id in lowercase (`vp_u1`), as the plan names them.
+- 2026-12-03: FLOATING_NODE skips a node when every part on it is hidden, and leaves hidden ids out of an issue's components. NO_GROUND still sees the ground that hidden supplies reach, since the plan limits the hidden rule to SHORT_SOURCE and FLOATING_NODE.
+- 2026-12-03: `noninverting_amp` vs `TEMPLATES["noninverting"]`: both sides drop their supply sources before `netlist_match`, because the template's vee source points the other way (0 to vee at +12 against vn_u1 to 0 at -12).
+- 2026-12-03: The BJT import test uses hand-written XML with `pn` and `be`, the names in the spike's captured NPN export, rather than a new fixture.

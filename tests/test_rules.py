@@ -136,3 +136,10 @@ def test_every_issue_has_coords_when_layout_present():
         for issue in check_rules(c):
             if issue.components:
                 assert len(issue.coords) == len(issue.components), (example.id, issue)
+
+
+def test_hidden_source_is_not_reported(make):
+    c = make([("V1", "vsource", {"p": "a", "n": "0"}, {"dc": 5}), ("R1", "resistor", {"a": "a", "b": "0"}, {"r": 1000}),
+              ("V2", "vsource", {"p": "a", "n": "a"}, {"dc": 1}), ("V3", "vsource", {"p": "lonely", "n": "x"}, {"dc": 1})])
+    assert {i.code for i in check_rules(c)} == {"SHORT_SOURCE", "FLOATING_NODE"}
+    assert triples(c.model_copy(update={"hidden": ("V2", "V3")})) == []

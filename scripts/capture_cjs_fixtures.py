@@ -38,6 +38,12 @@ CASES = {
     "unsupported_middle": "v 96 224 96 96 0 0 40 5 0 0 0.5\nr 96 96 224 96 0 1000\n"
                           "404 224 96 352 96 0 1 1 0 false\nr 352 96 352 224 0 1000\n"
                           "w 96 224 352 224 0\n" + GROUND,
+    # Op-amp rails +-12 V, input 0.1 V, R1 10k from out to inn, R2 1k from inn to ground.
+    # Posts from tests/fixtures/circuitjs/pins/a_L64_r0.json: inp (256,208), inn (256,176), out (320,192).
+    "noninverting_amp": "a 256 192 320 192 0 12 -12 100000\n"
+                        "v 128 272 128 208 0 0 40 0.1 0 0 0.5\nw 128 208 256 208 0\ng 128 272 128 304 0 0\n"
+                        "w 256 176 256 112 0\nr 256 112 320 112 0 10000\nw 320 112 320 192 0\n"
+                        "r 256 112 192 112 0 1000\ng 192 112 192 144 0 0\n",
 }
 
 # Current through the last resistor with the sim running, to tell open from closed.

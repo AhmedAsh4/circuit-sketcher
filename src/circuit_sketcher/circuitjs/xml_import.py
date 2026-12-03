@@ -13,6 +13,7 @@ from defusedxml.ElementTree import fromstring
 from pydantic import ValidationError
 
 from ..circuit.schema import Box, Circuit
+from .geometry import posts
 
 MAX_BYTES = 200_000
 MAX_ELEMENTS = 400
@@ -28,6 +29,9 @@ TAG_SWITCH = "s"            # switch_open.xml, switch_closed.xml
 TAG_RAIL = "R"              # rail_5v.xml
 TAG_WIRE = "w"              # led_ok.xml
 TAG_GROUND = "g"            # led_ok.xml
+TAG_BJT = "t"               # spike NPN export (pn, be)
+TAG_OPAMP = "a"             # noninverting_amp.xml (ma, mi)
+BJT_NPN = 1                 # spike NPN export has pn="1"
 ATTR_BIAS = "bias"          # dc_source_with_bias.xml
 ATTR_SWITCH_POSITION = "p"  # switch_closed.xml has p="0" and passes current; switch_open.xml has p="1"
 SWITCH_CLOSED_POSITION = 0  # switch_closed.xml
@@ -93,6 +97,7 @@ class _Part:
     pins: dict[str, Post | str]  # a post, or a fixed node name such as ground
     params: dict
     box: Box
+    supplies: tuple[float, float] | None = None  # op-amp (ma, mi), imported as hidden sources
 
 
 def _parse(xml: str) -> Element:
@@ -156,6 +161,15 @@ def _parts(e: _Element) -> list[_Part] | None:
     if e.tag == TAG_RAIL:
         params = _source_params(e)
         return [_Part("vsource", {"p": e.a, "n": GROUND}, params, e.box)] if "dc" in params else None
+    if e.tag in (TAG_BJT, TAG_OPAMP):
+        try:
+            pins: dict[str, Post | str] = dict(posts(e.tag, e.x1, e.y1, e.x2, e.y2, e.flags))
+        except ValueError as err:
+            raise CircuitJSImportError(f"{e.tag} at ({e.x1},{e.y1}): {err}") from None
+        if e.tag == TAG_BJT:
+            kind = "npn" if int(e.num("pn")) == BJT_NPN else "pnp"
+            return [_Part(kind, pins, {"beta": e.num("be")}, e.box)]
+        return [_Part("opamp", pins, {}, e.box, supplies=(e.num("ma"), e.num("mi")))]
     return None
 
 
@@ -213,16 +227,29 @@ def import_circuitjs(xml: str) -> ImportResult:
         return target if isinstance(target, str) else names[groups.find(target)]
 
     counters: dict[str, int] = defaultdict(int)
-    components, layout = [], {}
-    for part in parts:
-        prefix = _ID_PREFIX[part.kind]
+
+    def next_id(kind: str) -> str:
+        prefix = _ID_PREFIX[kind]
         counters[prefix] += 1
-        cid = f"{prefix}{counters[prefix]}"
-        components.append({"id": cid, "kind": part.kind, "pins": {k: node(v) for k, v in part.pins.items()},
-                           "params": part.params})
+        return f"{prefix}{counters[prefix]}"
+
+    components, layout, hidden = [], {}, []
+    for part in parts:
+        cid = next_id(part.kind)
+        pins = {k: node(v) for k, v in part.pins.items()}
+        if part.supplies is not None:
+            # CircuitJS op-amps have internal rails, not supply pins: model them as two hidden sources.
+            suffix = cid.lower()
+            pins.update(vcc=f"vp_{suffix}", vee=f"vn_{suffix}")
+            for supply_node, volts in zip((pins["vcc"], pins["vee"]), part.supplies):
+                sid = next_id("vsource")
+                components.append({"id": sid, "kind": "vsource", "pins": {"p": supply_node, "n": GROUND},
+                                   "params": {"dc": volts}})
+                hidden.append(sid)
+        components.append({"id": cid, "kind": part.kind, "pins": pins, "params": part.params})
         layout[cid] = part.box
     try:
-        circuit = Circuit(schema_version=1, components=components, layout=layout,
+        circuit = Circuit(schema_version=1, components=components, layout=layout, hidden=hidden,
                           unsupported=[label for label, _ in unsupported])
     except ValidationError as err:
         raise CircuitJSImportError(f"circuit has a value this tool cannot use: {err.errors()[0]['msg']}") from None

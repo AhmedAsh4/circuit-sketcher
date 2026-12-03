@@ -33,8 +33,9 @@ _ALLOWED_PARAMS: dict[str, frozenset[str]] = {
     "resistor": frozenset({"r"}), "capacitor": frozenset({"c"}), "inductor": frozenset({"l"}),
     "vsource": frozenset({"dc", "ac", "sine", "pulse"}), "isource": frozenset({"dc"}),
     "led": frozenset({"vf", "if_max", "color"}), "switch": frozenset({"closed"}),
+    "npn": frozenset({"beta"}), "pnp": frozenset({"beta"}),
 }
-_POSITIVE = frozenset({"r", "c", "l", "vf", "if_max"})
+_POSITIVE = frozenset({"r", "c", "l", "vf", "if_max", "beta"})
 _STRUCTS = {"sine": ("offset", "amp", "freq"), "pulse": ("v1", "v2", "td", "tr", "tf", "pw", "per")}
 _STRUCT_POSITIVE = {"sine": "freq", "pulse": "per"}
 
@@ -223,6 +224,8 @@ class Circuit(_Model):
     components: tuple[Component, ...]
     layout: dict[str, Box] = Field(default_factory=dict)
     unsupported: tuple[str, ...] = ()
+    # Components the drawing does not show, such as an imported op-amp's supply sources.
+    hidden: tuple[str, ...] = ()
     spec: Spec | None = None
 
     @field_validator("layout")
@@ -239,6 +242,9 @@ class Circuit(_Model):
             if c.id in seen:
                 raise ValueError(f"duplicate component id {c.id}")
             seen.add(c.id)
+        unknown = [h for h in self.hidden if h not in seen]
+        if unknown:
+            raise ValueError(f"hidden lists unknown component ids: {', '.join(unknown)}")
         return self
 
     def nodes(self) -> set[str]:
