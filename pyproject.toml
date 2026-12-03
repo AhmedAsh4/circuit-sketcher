@@ -11,7 +11,7 @@ dependencies = ["pydantic>=2", "httpx"]
 evals = ["langsmith", "networkx", "google-genai"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest", "circuit-sketcher[evals]"]  # the tests import networkx and the eval modules
 
 [build-system]
 requires = ["hatchling"]

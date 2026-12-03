@@ -271,6 +271,7 @@ evals = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "circuit-sketcher", extra = ["evals"] },
     { name = "pytest" },
 ]
 
@@ -285,7 +286,10 @@ requires-dist = [
 provides-extras = ["evals"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest" }]
+dev = [
+    { name = "circuit-sketcher", extras = ["evals"] },
+    { name = "pytest" },
+]
 
 [[package]]
 name = "colorama"
