@@ -28,6 +28,10 @@ CASES = {
                      "c 224 96 224 224 0 1.59e-7 0 0\n" + RETURN + GROUND,
     "divider_dc": "v 96 224 96 96 0 0 40 10 0 0 0.5\nr 96 96 224 96 0 10000\n"
                   "r 224 96 224 224 0 10000\n" + RETURN + GROUND,
+    # divider_dc plus a scope on R1, a slider on R1's resistance and a hint: entries with no position.
+    "divider_extras": "v 96 224 96 96 0 0 40 10 0 0 0.5\nr 96 96 224 96 0 10000\n"
+                      "r 224 96 224 224 0 10000\n" + RETURN + GROUND
+                      + "o 1 64 0 4099 10 0.05 0 2 1 3\n& 1 0 1000 101000 Resistance\nh 1 1 2\n",
     "dc_source_with_bias": "v 96 224 96 96 0 0 40 5 1.5 0 0.5\nr 96 96 224 96 0 1000\n"
                            "w 224 96 224 224 0\n" + RETURN + GROUND,
     "rail_5v": "R 224 96 224 48 0 0 40 5 0 0 0.5\nr 224 96 224 224 0 1000\ng 224 224 224 256 0 0\n",

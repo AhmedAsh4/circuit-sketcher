@@ -59,6 +59,25 @@ def test_layout_box_from_x_attribute(fixture_text):
     assert (box.x1, box.y1, box.x2, box.y2) == (96, 96, 224, 96)
 
 
+def test_scope_slider_and_hint_are_ignored(fixture_text):
+    # Found by the example corpus (Task 8): `o`, `adj` and `h` have no position.
+    r = import_circuitjs(cjs(fixture_text, "divider_extras"))
+    assert r.circuit == import_circuitjs(cjs(fixture_text, "divider_dc")).circuit
+    assert r.unsupported_nodes == frozenset()
+
+
+@pytest.mark.parametrize("tag", ["mm", "rlm", "ccm", "tm", "clm", "dm"])
+def test_model_definitions_are_ignored(tag):
+    # Model entries seen in the example corpus; attributes trimmed from its exports.
+    xml = f'<cir><{tag} nm="m1" f="0"/><r x="0 0 0 64" f="0" r="1000"/><g x="0 64 0 96" f="0"/></cir>'
+    assert [x.id for x in import_circuitjs(xml).circuit.components] == ["R1"]
+
+
+def test_unknown_entry_without_position_is_still_an_error():
+    with pytest.raises(CircuitJSImportError):
+        import_circuitjs('<cir><zz f="0"/></cir>')
+
+
 def test_deterministic(fixture_text):
     x = cjs(fixture_text, "divider_dc")
     assert import_circuitjs(x).circuit == import_circuitjs(x).circuit

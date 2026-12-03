@@ -169,3 +169,37 @@ Consequence for Plan 2: CircuitJS runs inside an iframe as a separate program, s
 4. Map export coordinates to the SVG by reading the `translate(...)` of the first `<g>`.
 5. Plan an overlay for element highlighting, because there is no API.
 6. Ground and any post must sit on element end points.
+
+## Example corpus
+
+Run on 2026-12-03 against build `602b43a`: `uv run python -m scripts.export_cjs_examples`, then `uv run pytest -m corpus -v -s`. The examples are the 373 files in the checkout's `ts/public/circuits/`. They are not committed.
+
+- All 373 loaded and exported from the browser.
+- 372 import without error. One is over the 400-element cap.
+- 32 are fully supported, and all 32 round-trip: `import(export(import(x)))` matches `import(x)`.
+- The first run found an importer bug: entries with no position failed the import. These are the scope `o`, slider `adj`, hint `h` and model definitions (`mm`, `rlm`, `ccm`, `tm`, `clm`, `dm`). They are now skipped. The fixture is `divider_extras.xml`.
+
+Top unsupported tags, shown as elements (examples). Classes are from the checkout's `getDumpType` / `getXmlDumpType`.
+
+| Tag | Class | Elements | Examples |
+|---|---|---|---|
+| `x` | TextElm (text label) | 217 | 56 |
+| `L` | LogicInputElm | 199 | 74 |
+| `R` | rail with a waveform other than DC | 176 | 142 |
+| `M` | LogicOutputElm | 168 | 68 |
+| `ln` | LabeledNodeElm | 164 | 17 |
+| `O` | OutputElm | 152 | 126 |
+| `f` | MosfetElm | 149 | 48 |
+| `rw` | RoutedWireElm | 86 | 10 |
+| `And` | AND gate | 73 | 16 |
+| `Nand` | NAND gate | 60 | 13 |
+
+Candidates for a later plan, each in more than 10% of examples (37 or more):
+
+- `R` with AC and other waveforms (38%). Only DC rails import today.
+- `O` output labels (34%). These draw nothing electrical.
+- `L` and `M` logic in/out (20%, 18%).
+- `x` text (15%). This draws nothing electrical.
+- `f` MOSFETs (13%).
+
+`x` and `O` could be ignored like scopes, since neither changes the netlist. The output label `O` does add a post, though, so it needs its own look first.

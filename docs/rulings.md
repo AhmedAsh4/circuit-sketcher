@@ -48,3 +48,6 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: LEDs export with `f="2"`, the flags every captured LED has. Multi-pin parts export with flags 0, so a mirrored import comes back unmirrored with the same netlist.
 - 2026-12-03: Auto layout puts two-pin parts vertically on a 128 px grid, 8 per row, below any kept layout; BJTs and op-amps go on their own row below.
 - 2026-12-03: The upstream page registers `service-worker.js`, which the build does not ship, so every load logs a 404. The export e2e test listens for console errors only after load. Revisit when the web shell (Task 10) embeds the build.
+- 2026-12-03: The example corpus is `ts/public/circuits/` in the pinned checkout (373 files, the build's example menu). The checkout's `auto-tests/` circuits are upstream test inputs, not examples.
+- 2026-12-03: The corpus check is one test that collects every failure and prints the summary, not one test per file, so `-s` prints one summary.
+- 2026-12-03: The importer skips a fixed set of no-position entries: `o`, `adj` and `h` (captured in `divider_extras.xml`) and the model tags `mm`, `rlm`, `ccm`, `tm`, `clm`, `dm` (seen in the corpus). Any other entry with no position is still an import error, so a malformed part is never dropped silently.

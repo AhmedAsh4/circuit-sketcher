@@ -36,6 +36,9 @@ ATTR_BIAS = "bias"          # dc_source_with_bias.xml
 ATTR_SWITCH_POSITION = "p"  # switch_closed.xml has p="0" and passes current; switch_open.xml has p="1"
 SWITCH_CLOSED_POSITION = 0  # switch_closed.xml
 WAVEFORM_DC, WAVEFORM_AC = 0, 1  # led_ok.xml wf="0", rc_lowpass_ac.xml wf="1"
+# Entries that are not drawn parts and have no position: scope `o`, slider `adj` and hint `h`
+# (divider_extras.xml), and model definitions seen in the upstream example corpus.
+NOT_DRAWN_TAGS = frozenset({"o", "adj", "h", "mm", "rlm", "ccm", "tm", "clm", "dm"})
 
 GROUND = "0"
 _DEFAULT_LED_MAX_CURRENT = 0.02
@@ -207,7 +210,7 @@ def _node_names(groups: _Groups, posts: set[Post], ground_posts: set[Post]) -> d
 
 def import_circuitjs(xml: str) -> ImportResult:
     """Parse CircuitJS XML into a Circuit. Raises CircuitJSImportError for bad or oversized input."""
-    elements = [_element(node) for node in _parse(xml)]
+    elements = [_element(node) for node in _parse(xml) if node.tag not in NOT_DRAWN_TAGS]
     groups = _Groups()
     ground_posts: set[Post] = set()
     parts: list[_Part] = []

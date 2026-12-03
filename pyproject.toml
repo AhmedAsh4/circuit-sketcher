@@ -36,5 +36,6 @@ markers = [
     "integration: needs the sim worker running",
     "network: needs internet access or API keys",
     "e2e: needs the CircuitJS build in web/public/circuitjs and a browser",
+    "corpus: needs build/cjs-examples from scripts/export_cjs_examples.py",
 ]
-addopts = "-m 'not integration and not network and not e2e'"
+addopts = "-m 'not integration and not network and not e2e and not corpus'"
