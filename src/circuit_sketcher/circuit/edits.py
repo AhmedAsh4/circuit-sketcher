@@ -1,7 +1,7 @@
 """Typed edit operations. The agent proposes these; it never rewrites a whole circuit."""
 from typing import Annotated, Literal, Sequence, Union
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
 from .schema import Circuit, Component, Id, Node
 
@@ -24,7 +24,8 @@ class SetParam(_Op):
     op: Literal["set_param"] = "set_param"
     component: Id
     param: str
-    value: float | str
+    # Left to right with StrictBool first, so True stays True instead of becoming 1.0.
+    value: StrictBool | float | str = Field(union_mode="left_to_right")
 
 
 class ReconnectPin(_Op):
