@@ -26,3 +26,9 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-03: The upstream build also writes its example circuits under `circuitjs/circuits/`. They are served (GPL, with the build) but never committed, since `web/public/circuitjs/` is gitignored.
 - 2026-12-03: Browser helpers shared by e2e tests and the capture and probe scripts live in `scripts/cjs_browser.py` (static server, host page with the iframe, import then export). Not in the plan's file list; it is internal test tooling, not a public interface.
 - 2026-12-03: The build script sets `core.autocrlf=false` in the fetched checkout so the patch applies the same on Windows and Linux.
+- 2026-12-03: Captured names (Task 5): bias attribute `bias`; rail tag `R` with `maxv`, one post at (x1,y1); switch tag `s` with position `p`, where `p="0"` carried 5 mA (closed) and `p="1"` carried 0 A (open). The fuse used for `unsupported_middle` exports as tag `Fuse`.
+- 2026-12-03: An absent switch `p` is read as 0 (closed), the position CircuitJS starts a new switch in.
+- 2026-12-03: A missing value attribute (`r`, `c`, `l`, `maxv`, AC `fr`) or a bad number is an import error (422), not a guessed default. Only `bias` (0), LED `mbc` (0.02) and switch `p` have defaults, because CircuitJS omits them at their defaults.
+- 2026-12-03: Sources and rails with a waveform other than DC (0) or AC (1) are imported as unsupported parts, not guessed.
+- 2026-12-03: A drawn value the schema rejects (for example a 0 ohm resistor) makes the whole import fail with a plain 422 message, not a silent drop.
+- 2026-12-03: Node names count only posts that touch a part, an unsupported part or a ground, so a wire with a loose end does not use up a name.
