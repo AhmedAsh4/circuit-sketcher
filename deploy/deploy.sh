@@ -44,7 +44,8 @@ prev=$(readlink -f "$base/current" 2>/dev/null || true)
 step() {  # name, command...
 	local name=$1 t=$SECONDS
 	shift
-	"$@"
+	# Explicit: errexit is off inside `if ! step ...`, so a failure must be returned by hand.
+	"$@" || return $?
 	echo "$name: $((SECONDS - t)) s"
 }
 
@@ -80,13 +81,19 @@ smoke() {
 		curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health" >/dev/null 2>&1 && break
 		sleep 2
 	done
-	curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health"
+	curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health" || return 1
 	echo
+	# Every check ends in `|| return 1`: smoke runs under `if !`, where errexit is off.
+	check led_no_resistor.xml LED_NO_RESISTOR || return 1
+	check led_ok.xml '"sim":{"ok":true' || return 1  # the sim worker answers
+}
+
+check() {  # fixture, text the response must contain
 	python3 -c 'import json, sys; print(json.dumps({"circuitjs": open(sys.argv[1]).read()}))' \
-		"$rel/tests/fixtures/circuitjs/led_no_resistor.xml" \
+		"$rel/tests/fixtures/circuitjs/$1" \
 		| curl -fsS --resolve "$site:443:127.0.0.1" -H 'Content-Type: application/json' \
-			--data-binary @- "$url/api/check" | grep -q LED_NO_RESISTOR
-	echo "check: LED_NO_RESISTOR found"
+			--data-binary @- "$url/api/check" | grep -qF "$2" || return 1
+	echo "check: $1 has $2"
 }
 
 prune() {  # keep the newest 3 releases, never the live one
@@ -103,6 +110,8 @@ if ! step "smoke" smoke; then
 	echo "smoke check failed" >&2
 	if [ -n "$prev" ]; then
 		echo "rolling back to $prev" >&2
+		rel=$prev
+		start_worker  # the previous release's worker image, not the one just built
 		activate "$prev"
 	fi
 	exit 1

@@ -33,6 +33,13 @@ def test_unsupported_neighbours_not_floating(fixture_text):
     assert "UNSUPPORTED_PART" in codes and "FLOATING_NODE" not in codes
 
 
+def test_unsupported_neighbours_not_floating_after_sim(fixture_text):
+    ok = SimResult(op={}, ac=None, tran=None)
+    r = run_check(fixture_text("circuitjs/unsupported_middle.xml"), sim=lambda c: ok)
+    codes = [i.code for i in r.issues]
+    assert r.sim_ok is True and "UNSUPPORTED_PART" in codes and "FLOATING_NODE" not in codes
+
+
 def test_empty_circuit():
     assert run_check(EMPTY, sim=None).issues == []
 

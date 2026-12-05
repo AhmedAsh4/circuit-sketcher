@@ -4,6 +4,7 @@ The XML comes from the browser and is untrusted: it is parsed only with defusedx
 size and element caps are checked before anything else. Live-state attributes (`vd`, `i`,
 `vBE`, `vBC`, `iv`, `sr`) are never read, so the result does not change while the sim runs.
 """
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 from xml.etree.ElementTree import Element, ParseError
@@ -17,6 +18,7 @@ from .geometry import posts
 
 MAX_BYTES = 200_000
 MAX_ELEMENTS = 400
+MAX_COORD = 1_000_000  # far past any canvas; bounds positions and flags before geometry math
 
 # Tag and attribute names, each learned from a captured fixture in tests/fixtures/circuitjs/.
 TAG_RESISTOR = "r"          # divider_dc.xml
@@ -77,9 +79,12 @@ class _Element:
                 raise CircuitJSImportError(f"{self.tag} at ({self.x1},{self.y1}) has no {name!r} value")
             return default
         try:
-            return float(raw)
+            value = float(raw)
         except ValueError:
-            raise CircuitJSImportError(f"{self.tag} at ({self.x1},{self.y1}) has a bad {name!r} value") from None
+            value = math.nan
+        if not math.isfinite(value):
+            raise CircuitJSImportError(f"{self.tag} at ({self.x1},{self.y1}) has a bad {name!r} value")
+        return value
 
     @property
     def a(self) -> Post:
@@ -123,6 +128,8 @@ def _element(node: Element) -> _Element:
         flags = int(node.attrib.get("f", "0"))
     except ValueError:
         raise CircuitJSImportError(f"{node.tag} has a bad position or flags") from None
+    if any(abs(v) > MAX_COORD for v in (x1, y1, x2, y2, flags)):
+        raise CircuitJSImportError(f"{node.tag} has a bad position or flags")
     return _Element(node.tag, x1, y1, x2, y2, flags, dict(node.attrib))
 
 

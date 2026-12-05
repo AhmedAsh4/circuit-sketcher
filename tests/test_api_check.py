@@ -63,6 +63,22 @@ def test_bad_body(client, body):
     assert r.status_code == 422 and isinstance(r.json()["detail"], str)
 
 
+_HUGE = "1" + "0" * 400
+
+
+@pytest.mark.parametrize("element", [
+    '<v x="0 0 0 64" f="0" wf="nan" maxv="5"/>',
+    '<v x="0 0 0 64" f="0" wf="1e400" maxv="5"/>',
+    '<r x="0 0 64 0" f="0" r="inf"/>',
+    '<s x="0 0 64 0" f="0" p="nan"/>',
+    f'<a x="0 0 {_HUGE} 0" f="0" ma="15" mi="-15"/>',
+    f'<r x="0 0 {_HUGE} 0" f="0" r="100"/>',
+])
+def test_hostile_numbers_are_422(client, element):
+    r = post(client, f'<cir f="1">{element}</cir>')
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+
 def test_rate_limited(client, fixture_text):
     xml = fixture_text("circuitjs/led_ok.xml")
     codes = [post(client, xml).status_code for _ in range(9)]
