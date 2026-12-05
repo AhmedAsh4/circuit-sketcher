@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# One-time VM setup. Idempotent: a second run changes nothing.
+# Run from the repo root on the owner's PC:  ssh cs-vm 'sudo bash -s' < deploy/bootstrap.sh
+# The Caddyfile and the API unit are installed by deploy.sh, which ships them with each deploy.
+# The web app is built on the owner's PC, so the VM needs no Node.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+DEPLOY_USER=${SUDO_USER:-ubuntu}
+BASE=/srv/circuit-sketcher
+
+apt_repo() {  # name, key url, keyring path, sources line
+	[ -f "/etc/apt/sources.list.d/$1.list" ] && return 0
+	install -m 0755 -d "$(dirname "$3")"
+	curl -fsSL "$2" | gpg --dearmor --yes -o "$3"
+	echo "$4" > "/etc/apt/sources.list.d/$1.list"
+}
+
+# Swap: the Micro VM has 1 GB of memory, and the uv sync and docker build need more.
+if ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
+	if [ ! -f /swapfile ]; then
+		fallocate -l 2G /swapfile
+		chmod 600 /swapfile
+		mkswap /swapfile >/dev/null
+	fi
+	swapon /swapfile
+fi
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+# Packages
+. /etc/os-release
+arch=$(dpkg --print-architecture)
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl gnupg git rsync debconf-utils
+apt_repo caddy-stable https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+	/usr/share/keyrings/caddy-stable-archive-keyring.gpg \
+	"deb [signed-by=/usr/share/keyrings/caddy-stable-archive-keyring.gpg] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
+apt_repo docker https://download.docker.com/linux/ubuntu/gpg /etc/apt/keyrings/docker.gpg \
+	"deb [arch=$arch signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable"
+echo "iptables-persistent iptables-persistent/autosave_v4 boolean true" | debconf-set-selections
+echo "iptables-persistent iptables-persistent/autosave_v6 boolean true" | debconf-set-selections
+apt-get update -qq
+apt-get install -y -qq caddy docker-ce docker-ce-cli containerd.io docker-buildx-plugin \
+	docker-compose-plugin iptables-persistent
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh \
+	| env UV_INSTALL_DIR=/usr/local/bin INSTALLER_NO_MODIFY_PATH=1 sh
+# uv installs the API's Python, so it does not depend on the image's. It goes outside /home
+# (the API unit has ProtectHome=yes); deploy.sh builds the venv against it.
+UV_PYTHON_INSTALL_DIR=/opt/uv-python uv python install --no-bin 3.12
+
+# User and folders. The deploy user writes releases; the service user only reads them.
+id circuit >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin circuit
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 0755 "$BASE" "$BASE/releases" "$BASE/web"
+install -d -m 0750 -g circuit /etc/circuit-sketcher
+
+# Oracle's Ubuntu image REJECTs everything but SSH in its own INPUT chain.
+for port in 80 443; do
+	rule=(INPUT -p tcp -m state --state NEW --dport "$port" -j ACCEPT)
+	iptables -C "${rule[@]}" 2>/dev/null && continue
+	pos=$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" { print $1; exit }')
+	iptables -I "${rule[0]}" "${pos:-1}" "${rule[@]:1}"
+done
+netfilter-persistent save >/dev/null
+
+# Caddy reads SITE_HOST from the app's env file.
+install -d /etc/systemd/system/caddy.service.d
+dropin=/etc/systemd/system/caddy.service.d/circuit-sketcher.conf
+want=$'[Service]\nEnvironmentFile=/etc/circuit-sketcher/env'
+if [ "$(cat "$dropin" 2>/dev/null)" != "$want" ]; then
+	printf '%s\n' "$want" > "$dropin"
+	systemctl daemon-reload
+fi
+systemctl enable --now docker caddy >/dev/null
+echo "bootstrap ok"
