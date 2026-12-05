@@ -19,6 +19,10 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # Docker's embedded DNS forwards lookups from the host, which is a way out even with
+    # masquerade off. The worker needs no outside names, so point it at a dead address
+    # (192.0.2.1 is TEST-NET-1, never routed).
+    dns: [192.0.2.1]
     # No env_file: the worker holds no secrets.
 
 networks:
