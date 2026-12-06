@@ -1,4 +1,7 @@
-"""Rule checks: nine issue codes. Pure functions of a circuit and an optional operating point."""
+"""Rule checks: nine issue codes. Pure functions of a circuit and an optional operating point.
+
+Components listed in `Circuit.hidden` are never named in SHORT_SOURCE or FLOATING_NODE issues.
+"""
 from collections import defaultdict
 
 from .schema import Circuit, Issue
@@ -66,11 +69,13 @@ def _floating_nodes(c: Circuit, on_node, skip: set[str]) -> list[Issue]:
         if node == GROUND or node in skip:
             continue
         attached = on_node[node]
+        if all(comp.id in c.hidden for comp, _ in attached):
+            continue
         if len(attached) == 1:
             comp, pin = attached[0]
             found.append(_issue(c, "FLOATING_NODE", f"Pin {pin} of {comp.id} is not connected to anything.", (comp.id,), (node,)))
         elif has_ground and groups.find(node) != groups.find(GROUND):
-            ids = sorted({comp.id for comp, _ in attached})
+            ids = sorted({comp.id for comp, _ in attached if comp.id not in c.hidden})
             found.append(_issue(c, "FLOATING_NODE", f"Node {node} is not connected to ground, so its voltage is undefined.", ids, (node,)))
     return found
 
@@ -82,7 +87,7 @@ def _short_sources(c: Circuit) -> list[Issue]:
             groups.union(comp.pins["a"], comp.pins["b"])
     found = []
     for comp in c.components:
-        if comp.kind != "vsource":
+        if comp.kind != "vsource" or comp.id in c.hidden:
             continue
         p, n = comp.pins["p"], comp.pins["n"]
         if groups.find(p) == groups.find(n):

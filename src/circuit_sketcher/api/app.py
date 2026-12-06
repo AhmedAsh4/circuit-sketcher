@@ -1,0 +1,86 @@
+"""HTTP API: POST /api/check and GET /api/health."""
+import json
+import time
+
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+
+from ..check import _default_sim, run_check
+from ..circuitjs.xml_import import MAX_BYTES, CircuitJSImportError
+
+SIM = _default_sim  # tests set this to None so they never reach the worker
+_MAX_CLIENTS = 10_000
+
+
+class RateLimiter:
+    """Token bucket per key: `rate` requests per second, up to `burst` at once."""
+
+    # ponytail: single-process limit, move to Caddy in Plan 3
+    def __init__(self, rate: float = 4.0, burst: int = 8) -> None:
+        self.rate, self.burst = rate, burst
+        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last time)
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        if len(self._buckets) > _MAX_CLIENTS:
+            # ponytail: drop every bucket that has refilled; an LRU if this ever runs hot
+            self._buckets = {k: v for k, v in self._buckets.items()
+                             if v[0] + (now - v[1]) * self.rate < self.burst}
+        tokens, last = self._buckets.get(key, (self.burst, now))
+        tokens = min(self.burst, tokens + (now - last) * self.rate)
+        allowed = tokens >= 1
+        self._buckets[key] = (tokens - 1 if allowed else tokens, now)
+        return allowed
+
+
+app = FastAPI(title="Circuit Sketcher", docs_url=None, redoc_url=None, openapi_url=None)
+app.state.limiter = RateLimiter()
+
+
+def _error(status: int, detail: str) -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=status)
+
+
+async def _read_body(request: Request) -> bytes | None:
+    """The body, or None when it is over MAX_BYTES by its header or by the bytes sent."""
+    try:
+        if int(request.headers.get("content-length", "0")) > MAX_BYTES:
+            return None
+    except ValueError:
+        return None
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BYTES:
+            return None
+    return bytes(body)
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True}
+
+
+@app.post("/api/check")
+async def check(request: Request) -> JSONResponse:
+    if not app.state.limiter.allow(request.client.host if request.client else "unknown"):
+        return _error(429, "Too many checks at once. Wait a moment and try again.")
+    body = await _read_body(request)
+    if body is None:
+        return _error(413, f"The circuit is too large (over {MAX_BYTES} bytes).")
+    try:
+        xml = json.loads(body)["circuitjs"]
+    except (ValueError, TypeError, KeyError):
+        xml = None
+    if not isinstance(xml, str):
+        return _error(422, 'The request body must be JSON like {"circuitjs": "<cir ...>"}.')
+    try:
+        result = await run_in_threadpool(run_check, xml, SIM)
+    except CircuitJSImportError as err:
+        return _error(422, str(err))
+    return JSONResponse({
+        "circuit": result.circuit.model_dump(mode="json"),
+        "issues": [i.model_dump(mode="json") for i in result.issues],
+        "sim": {"ok": result.sim_ok, "error": result.sim_error},
+    })

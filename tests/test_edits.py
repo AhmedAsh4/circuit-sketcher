@@ -40,3 +40,18 @@ def test_remove_drops_layout_entry(led_circuit):
     from circuit_sketcher.circuit.schema import Circuit
     laid_out = Circuit.model_validate({**led_circuit.model_dump(), "layout": {"R1": {"x1": 0, "y1": 0, "x2": 1, "y2": 0}}})
     assert apply_edits(laid_out, [RemoveComponent(component="R1")]).layout == {}
+
+
+def test_switch_toggle(make):
+    c = make([("V1","vsource",{"p":"a","n":"0"},{"dc":5}), ("S1","switch",{"a":"a","b":"b"},{"closed": False}),
+              ("R1","resistor",{"a":"b","b":"0"},{"r":1000})])
+    assert apply_edits(c, [SetParam(component="S1", param="closed", value=True)]).component("S1").params["closed"] is True
+
+def test_bool_on_numeric_param_rejected(led_circuit):
+    with pytest.raises(EditError):
+        apply_edits(led_circuit, [SetParam(component="R1", param="r", value=True)])
+
+def test_number_on_closed_rejected(make):
+    c = make([("V1","vsource",{"p":"a","n":"0"},{"dc":5}), ("S1","switch",{"a":"a","b":"0"},{"closed": False})])
+    with pytest.raises(EditError):
+        apply_edits(c, [SetParam(component="S1", param="closed", value=1.0)])

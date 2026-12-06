@@ -5,13 +5,24 @@ description = "Interactive circuit lab: rule checks, simulation-proven fixes, pu
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2", "httpx"]
+dependencies = [
+    "pydantic>=2",
+    "httpx",
+    "defusedxml>=0.7.1",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+]
 
 [project.optional-dependencies]
 evals = ["langsmith", "networkx", "google-genai"]
 
 [dependency-groups]
-dev = ["pytest", "circuit-sketcher[evals]"]  # the tests import networkx and the eval modules
+dev = [
+    "pytest",
+    "circuit-sketcher[evals]",
+    "playwright>=1.65.3",
+    "pytest-playwright>=0.10.0",
+]  # the tests import networkx and the eval modules
 
 [build-system]
 requires = ["hatchling"]
@@ -26,5 +37,7 @@ pythonpath = ["."]
 markers = [
     "integration: needs the sim worker running",
     "network: needs internet access or API keys",
+    "e2e: needs the CircuitJS build in web/public/circuitjs and a browser",
+    "corpus: needs build/cjs-examples from scripts/export_cjs_examples.py",
 ]
-addopts = "-m 'not integration and not network'"
+addopts = "-m 'not integration and not network and not e2e and not corpus'"

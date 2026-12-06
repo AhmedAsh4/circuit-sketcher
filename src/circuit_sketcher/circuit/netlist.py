@@ -42,9 +42,14 @@ _NAME_PREFIX: dict[str, str] = {
 _DIODE_MODEL = ".model DIODE D(IS=1e-14 N=1.0 RS=0.1)"
 _NPN_MODEL = ".model QNPN NPN(IS=1e-14 BF=200 VAF=100)"
 _PNP_MODEL = ".model QPNP PNP(IS=1e-14 BF=200 VAF=100)"
+# Gain 1e5 with a smooth tanh clip to 0.1 V inside each rail. A hard max/min clip has a
+# zero derivative past the rails, so Newton jumped between rails at 100% feedback (followers).
+# The 1 uV input offset decaying over 1 us is a start-up kick: with symmetric rails an
+# oscillator's .op lands on its unstable middle point, and without a kick .tran stays there.
 _OPAMP_SUBCKT = (
     ".subckt OPAMP inp inn out vcc vee",
-    "B1 int 0 V = max(min(1e5*(V(inp)-V(inn)), V(vcc)-0.1), V(vee)+0.1)",
+    "B1 int 0 V = (V(vcc)+V(vee))/2 + ((V(vcc)-V(vee))/2-0.1)"
+    "*tanh(1e5*(V(inp)-V(inn)+1e-6*exp(-time/1e-6))/((V(vcc)-V(vee))/2-0.1))",
     "R1 int out 10",
     "Rin inp inn 1e12",
     ".ends OPAMP",

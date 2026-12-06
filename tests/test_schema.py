@@ -35,14 +35,25 @@ def test_invalid_circuits_rejected(mutate, field):
     assert field in str(e.value).lower()
 
 
-@pytest.mark.parametrize("mutate", [
-    lambda d: d["components"][1].update(id="R1\n"),
-    lambda d: d["components"][1]["pins"].update(b="n1\n"),
-    lambda d: d["components"][1]["params"].update(bogus=1),
-    lambda d: d["components"][1]["pins"].update(c="n1"),
+@pytest.mark.parametrize("mutate,field", [
+    (lambda d: d["components"][1].update(id="R1\n"), "components.1.id"),
+    (lambda d: d["components"][1]["pins"].update(b="n1\n"), "components.1.pins.b"),
+    (lambda d: d["components"][1]["params"].update(bogus=1), "params['bogus']"),
+    (lambda d: d["components"][1]["pins"].update(c="n1"), "pins must be exactly: a, b"),
 ])
-def test_other_injection_shapes_rejected(mutate):
+def test_other_injection_shapes_rejected(mutate, field):
     d = copy.deepcopy(LED)
     mutate(d)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as err:
         Circuit.model_validate(d)
+    assert field in str(err.value)
+
+
+def test_hidden_unknown_id_rejected():
+    d = {**copy.deepcopy(LED), "hidden": ["V9"]}
+    with pytest.raises(ValidationError, match="hidden"):
+        Circuit.model_validate(d)
+
+
+def test_hidden_known_id_accepted():
+    assert Circuit.model_validate({**copy.deepcopy(LED), "hidden": ["V1"]}).hidden == ("V1",)

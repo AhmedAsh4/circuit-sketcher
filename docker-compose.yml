@@ -1,7 +1,14 @@
+# A fixed project name, so every release folder drives the same container.
+name: circuit-sketcher
+
 services:
   sim-worker:
     build: ./sim-worker
-    networks: [simnet]
+    networks: [simnet, hostlink]
+    # Loopback only: the API on the same host is the one client. Docker's own iptables
+    # chain runs before the host firewall, so a bind without 127.0.0.1 would be public.
+    ports:
+      - "127.0.0.1:8001:8001"
     read_only: true
     tmpfs:
       - /work:size=64m
@@ -12,8 +19,18 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # Docker's embedded DNS forwards lookups from the host, which is a way out even with
+    # masquerade off. The worker needs no outside names, so point it at a dead address
+    # (192.0.2.1 is TEST-NET-1, never routed).
+    dns: [192.0.2.1]
     # No env_file: the worker holds no secrets.
 
 networks:
   simnet:
     internal: true
+  # A port on an internal-only network cannot be published, so the worker also joins this
+  # bridge. Masquerade is off, so it has no route out to the internet.
+  hostlink:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
