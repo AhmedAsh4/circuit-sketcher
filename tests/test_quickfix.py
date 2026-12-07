@@ -1,7 +1,10 @@
 """Quick Fix agent tests. Every model here is a ScriptedChatModel; nothing reaches a provider."""
 import json
 
+import groq
+import httpx
 import pytest
+from google.genai import errors as genai_errors
 from langchain_core.messages import AIMessage
 
 from circuit_sketcher.agents.models import ModelBusy
@@ -102,3 +105,43 @@ def test_prompt_carries_the_previous_failure_only_when_given(led_circuit):
     assert "Previous attempt" not in quickfix_prompt(led_circuit, [], None)
     text = quickfix_prompt(led_circuit, [], "LED_NO_RESISTOR is still reported")
     assert "Previous attempt" in text and "LED_NO_RESISTOR is still reported" in text
+
+
+def _groq_error(cls, status: int):
+    request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    return cls("provider said no", response=httpx.Response(status, request=request), body=None)
+
+
+def _genai_error(cls, code: int):
+    return cls(code, {"error": {"code": code, "message": "provider said no", "status": "X"}})
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _groq_error(groq.RateLimitError, 429),
+    lambda: _groq_error(groq.InternalServerError, 503),
+    lambda: groq.APIConnectionError(request=httpx.Request("POST", "https://api.groq.com")),
+    lambda: groq.APITimeoutError(request=httpx.Request("POST", "https://api.groq.com")),
+    lambda: _genai_error(genai_errors.ClientError, 429),
+    lambda: _genai_error(genai_errors.ServerError, 503),
+], ids=["groq-429", "groq-503", "groq-connection", "groq-timeout", "genai-429", "genai-503"])
+def test_rate_limit_and_outage_errors_are_model_busy(led_circuit, make):
+    model = ScriptedChatModel(responses=[make()])
+    with pytest.raises(ModelBusy):
+        run_quickfix(build_quickfix(model, None), led_circuit, [_issue()], None, sim=None)
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _groq_error(groq.AuthenticationError, 401),
+    lambda: _groq_error(groq.BadRequestError, 400),
+    lambda: _groq_error(groq.PermissionDeniedError, 403),
+    lambda: _groq_error(groq.NotFoundError, 404),
+    lambda: _groq_error(groq.UnprocessableEntityError, 422),
+    lambda: _genai_error(genai_errors.ClientError, 401),
+    lambda: _genai_error(genai_errors.ClientError, 400),
+    lambda: _genai_error(genai_errors.ClientError, 403),
+], ids=["groq-401", "groq-400", "groq-403", "groq-404", "groq-422", "genai-401", "genai-400", "genai-403"])
+def test_auth_and_bad_request_errors_are_not_model_busy(led_circuit, make):
+    err = make()
+    model = ScriptedChatModel(responses=[err])
+    with pytest.raises(type(err)):
+        run_quickfix(build_quickfix(model, None), led_circuit, [_issue()], None, sim=None)
