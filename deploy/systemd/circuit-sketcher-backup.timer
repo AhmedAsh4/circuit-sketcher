@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Circuit Sketcher database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+# Run once at boot if the VM was off at 03:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

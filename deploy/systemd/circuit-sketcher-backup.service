@@ -1,0 +1,17 @@
+[Unit]
+Description=Circuit Sketcher database backup to OCI Object Storage
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Root: it reads backup.env (mode 0600) and runs pg_dump as postgres through runuser.
+User=root
+# Holds BACKUP_PAR_URL. systemd reads it, so the script never opens the file or prints the URL.
+EnvironmentFile=/etc/circuit-sketcher/backup.env
+ExecStart=/usr/bin/bash /usr/local/lib/circuit-sketcher/backup.sh
+TimeoutStartSec=20min
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

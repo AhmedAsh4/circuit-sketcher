@@ -1,6 +1,6 @@
 [Unit]
 Description=Circuit Sketcher API
-After=network-online.target docker.service
+After=network-online.target docker.service postgresql.service
 Wants=network-online.target
 
 [Service]

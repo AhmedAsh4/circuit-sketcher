@@ -26,7 +26,9 @@ TOO_MANY = "Too many checks at once. Wait a moment and try again."
 class RateLimiter:
     """Token bucket per key: `rate` requests per second, up to `burst` at once."""
 
-    # ponytail: single-process limit, move to Caddy in Plan 3
+    # ponytail: in-process on purpose. The VM runs one uvicorn worker, so one bucket map is the
+    # whole limit, and stock Caddy has no rate limiter (it needs a third-party module).
+    # Revisit with a second worker or process.
     def __init__(self, rate: float = 4.0, burst: int = 8) -> None:
         self.rate, self.burst = rate, burst
         self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last time)
