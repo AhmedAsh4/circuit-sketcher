@@ -1,13 +1,21 @@
-"""HTTP API: POST /api/check and GET /api/health."""
+"""HTTP API: POST /api/check, GET /api/health, and the live run routes from runs.py."""
+import contextlib
 import json
+import os
 import time
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from ..agents.models import fallback_model, primary_model
+from ..agents.quickfix import build_quickfix
 from ..check import _default_sim, run_check
 from ..circuitjs.xml_import import MAX_BYTES, CircuitJSImportError
+from ..graph.checkpoint import open_checkpointer
+from ..graph.graph import build_lab_graph
+from .runs import config_router, live_runs, router as runs_router
 
 SIM = _default_sim  # tests set this to None so they never reach the worker
 _MAX_CLIENTS = 10_000
@@ -34,8 +42,24 @@ class RateLimiter:
         return allowed
 
 
-app = FastAPI(title="Circuit Sketcher", docs_url=None, redoc_url=None, openapi_url=None)
+@contextlib.asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """With LIVE_RUNS=1, open the checkpointer and build the lab graph once. Otherwise build nothing."""
+    if not live_runs():
+        yield
+        return
+    with open_checkpointer(os.environ.get("DATABASE_URL", "")) as saver:
+        app.state.lab = build_lab_graph(quickfix=build_quickfix(primary_model(), fallback_model()),
+                                        explain_model=primary_model(), sim=SIM, checkpointer=saver)
+        try:
+            yield
+        finally:
+            app.state.lab = None
+
+
+app = FastAPI(title="Circuit Sketcher", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 app.state.limiter = RateLimiter()
+app.state.lab = None  # the lab graph; set by the lifespan, or by tests
 
 
 def _error(status: int, detail: str) -> JSONResponse:
@@ -84,3 +108,7 @@ async def check(request: Request) -> JSONResponse:
         "issues": [i.model_dump(mode="json") for i in result.issues],
         "sim": {"ok": result.sim_ok, "error": result.sim_error},
     })
+
+
+app.include_router(config_router)
+app.include_router(runs_router)
