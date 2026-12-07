@@ -1,0 +1,41 @@
+"""A real agent run in the built web app: Fix it, read the proposal, Approve, then the outcome.
+
+Needs LIVE_RUNS=1 (set here), the model keys and QUICKFIX_MODEL in the environment, and the sim
+worker on its default URL, because the outcome comes from a simulation. It builds the web app and
+starts the API itself, so it skips when BASE_URL points at a deployment.
+"""
+import os
+
+import pytest
+
+from tests.e2e.appserver import serve_app
+
+pytestmark = [pytest.mark.e2e, pytest.mark.network]
+
+LED_MESSAGE = "no current-limiting resistor"  # rules.py LED_NO_RESISTOR message
+OUTCOME = "Fixed and checked by simulation."  # graph.FIXED
+PROPOSAL_MS = 60000
+OUTCOME_MS = 60000
+
+
+@pytest.fixture(scope="module")
+def app_url(tmp_path_factory):
+    if os.environ.get("BASE_URL"):
+        pytest.skip("a deployment has no live runs; this test starts its own server")
+    if not os.environ.get("QUICKFIX_MODEL"):
+        pytest.skip("QUICKFIX_MODEL and the model API keys are not set")
+    with serve_app(tmp_path_factory.mktemp("servers"), {"LIVE_RUNS": "1"}) as base:
+        yield base
+
+
+def test_live_run_fixes_the_led(page, app_url):
+    page.goto(app_url + "/")
+    page.locator("ul[aria-live] li", has_text=LED_MESSAGE).wait_for(timeout=10000)
+
+    page.get_by_role("button", name="Fix it").click()
+
+    card = page.get_by_role("region", name="Proposed fix")
+    card.wait_for(timeout=PROPOSAL_MS)
+    card.get_by_role("button", name="Approve", exact=True).click()
+
+    page.get_by_text(OUTCOME).wait_for(timeout=OUTCOME_MS)

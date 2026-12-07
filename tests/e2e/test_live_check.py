@@ -5,42 +5,18 @@ web app and starts uvicorn and `vite preview` on free ports, with the sim worker
 at a server that is not a worker, so the sim is always unavailable.
 """
 import os
-import shutil
-import socket
-import subprocess
-import sys
-import time
-from pathlib import Path
 from urllib.parse import unquote
 
-import httpx
 import pytest
+
+from tests.e2e.appserver import serve_app
 
 pytestmark = pytest.mark.e2e
 
-ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / "web"
 LED_MESSAGE = "no current-limiting resistor"  # rules.py LED_NO_RESISTOR message
 SIM_OFF = "Simulation unavailable, showing drawing checks only."
 NO_PROBLEMS = "No problems found."
 DEADLINE_MS = 1000
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def _wait_up(url: str, timeout_s: float = 30.0) -> None:
-    end = time.monotonic() + timeout_s
-    while time.monotonic() < end:
-        try:
-            httpx.get(url, timeout=1.0)
-            return
-        except httpx.HTTPError:
-            time.sleep(0.2)
-    raise RuntimeError(f"{url} did not come up")
 
 
 @pytest.fixture(scope="module")
@@ -48,33 +24,8 @@ def app_url(tmp_path_factory):
     if os.environ.get("BASE_URL"):
         yield os.environ["BASE_URL"].rstrip("/"), False
         return
-    build = subprocess.run([shutil.which("npm"), "--prefix", str(WEB), "run", "build"], capture_output=True, text=True)
-    assert build.returncode == 0, build.stdout[-2000:] + build.stderr[-2000:]
-    api_port, web_port = _free_port(), _free_port()
-    logs = tmp_path_factory.mktemp("servers")
-    with open(logs / "api.log", "w") as api_log, open(logs / "web.log", "w") as web_log:
-        api = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "circuit_sketcher.api.app:app", "--port", str(api_port)],
-            # The "worker" is the API itself, which has no /simulate: an instant 404, so the sim is
-            # unavailable. A closed port would take about 2 s to refuse on Windows.
-            cwd=ROOT, env={**os.environ, "SIM_WORKER_URL": f"http://127.0.0.1:{api_port}"},
-            stdout=api_log, stderr=subprocess.STDOUT)
-        web = subprocess.Popen(
-            ["node", str(WEB / "node_modules" / "vite" / "bin" / "vite.js"), "preview", "--port", str(web_port), "--strictPort"],
-            cwd=WEB, env={**os.environ, "API_TARGET": f"http://127.0.0.1:{api_port}"},
-            stdout=web_log, stderr=subprocess.STDOUT)
-        try:
-            base = f"http://127.0.0.1:{web_port}"
-            try:
-                _wait_up(f"http://127.0.0.1:{api_port}/api/health")
-                _wait_up(base + "/")
-            except RuntimeError as err:
-                raise RuntimeError(f"{err}\napi: {(logs / 'api.log').read_text()}\nweb: {(logs / 'web.log').read_text()}") from None
-            yield base, True
-        finally:
-            for proc in (web, api):
-                proc.terminate()
-                proc.wait(timeout=10)
+    with serve_app(tmp_path_factory.mktemp("servers"), {}, sim_unavailable=True) as base:
+        yield base, True
 
 
 # Timings are taken in the page (Date.now) so Playwright's polling delay is not counted.
