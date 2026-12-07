@@ -10,4 +10,6 @@ Numbers are pending the first run. They need the sim worker, `LANGSMITH_API_KEY`
 
 The 2 worst failures and why: pending the first run.
 
+Run `--limit 1` first: the price keys in `evals/prices.py` must match the model names the providers report (the runner checks the configured names before it starts, but only a real call shows the reported ones).
+
 Cost uses `evals/prices.py`, which has no entries until the models are chosen; a run with an unpriced model stops with a KeyError rather than reporting $0.

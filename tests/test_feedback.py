@@ -180,3 +180,20 @@ def test_langgraph_json_loads_the_lab_graph_the_way_the_dev_server_does(monkeypa
     factory = loader._graph_from_spec(loader.GraphSpec("lab", module=module, variable=variable))
     assert isinstance(factory(), CompiledStateGraph)
     graph_module.dev_graph.cache_clear()
+
+
+def test_each_round_files_feedback_on_its_own_run(make_lab, fixture_text, recorded):
+    """A round that fails and a later one that passes sit in two resume requests with two root ids."""
+    from tests.fakes import proposal_message
+    from tests.test_lab_graph import NO_OP
+
+    lab = make_lab([proposal_message(NO_OP, call_id="p1"), proposal_message(call_id="p2")])
+    configs = [_run_config("t1") for _ in range(3)]  # one thread, one fresh run config per request
+    lab.invoke({"circuitjs": fixture_text(LED_FAULT), "request": "fix"}, configs[0])
+    lab.invoke(Command(resume={"type": "approve"}), configs[1])
+    lab.invoke(Command(resume={"type": "approve"}), configs[2])
+    assert [(args[0], args[1]) for args, _ in recorded] == [
+        (configs[1]["configurable"]["root_run_id"], "fail"),
+        (configs[2]["configurable"]["root_run_id"], "pass"),
+    ]
+    assert configs[1]["configurable"]["root_run_id"] != configs[2]["configurable"]["root_run_id"]

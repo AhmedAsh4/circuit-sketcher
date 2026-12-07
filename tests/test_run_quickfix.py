@@ -33,8 +33,6 @@ def test_a_run_with_no_proposal_is_not_fixed(make_lab, led_fault):
     assert fault_fixed(out, REF)["score"] == 0 and out["ops"] == []
 
 
-
-
 def test_usage_is_priced_per_model(monkeypatch):
     monkeypatch.setitem(PRICES_PER_MTOK, "m1", (1.0, 4.0))
     usage = {"m1": {"input_tokens": 1_000_000, "output_tokens": 250_000, "total_tokens": 1_250_000}}
@@ -45,3 +43,10 @@ def test_usage_is_priced_per_model(monkeypatch):
 def test_an_unpriced_model_in_usage_raises():
     with pytest.raises(KeyError):
         run_quickfix.price_usage({"unpriced": {"input_tokens": 1, "output_tokens": 1}})
+
+
+def test_the_runner_checks_prices_before_spending_model_calls(monkeypatch):
+    monkeypatch.setitem(PRICES_PER_MTOK, "gemini-x", (1.0, 4.0))
+    run_quickfix.require_prices(["google_genai:gemini-x", "gemini-x"])
+    with pytest.raises(SystemExit, match="llama-y"):
+        run_quickfix.require_prices(["google_genai:gemini-x", "groq:llama-y"])
