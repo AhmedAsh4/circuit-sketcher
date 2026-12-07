@@ -5,7 +5,8 @@ One job: measure the rules and models against circuits we break on purpose. Not 
 ## Map
 - `templates.py`: clean template circuits; also used by tests and the gallery script.
 - `generators/faults.py`: breaks templates into labelled faults.
-- `evaluators/code.py`: code evaluators (detected, fixed, rules clean, sim ok).
+- `evaluators/code.py`: code evaluators (detected, fixed, rules clean, sim ok, edit ops).
+- `run_quickfix.py`, `prices.py`: the E1 arm 1 runner (Quick Fix over the dev split) and the list prices for its cost column; results go in [docs/design-notes/benchmark.md](../docs/design-notes/benchmark.md).
 - `push_rule_faults.py`, `run_rules_baseline.py`: the LangSmith dataset and baseline.
 - `photo_gate.py`, `colab/`: the photo-path gate (cut; see [docs/spikes/photo-gate.md](../docs/spikes/photo-gate.md)).
 - `env.py`: loads `../.env` quietly; keys are named in `../.env.example`.

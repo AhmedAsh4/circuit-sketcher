@@ -159,13 +159,13 @@ def test_checkpoint_round_trip_keeps_types_without_warnings(lab, fixture_text, c
     assert type(lab.get_state(cfg).values["sims"][out["edits"][-1].sim_id]).__name__ == "SimSummary"
 
 
-def test_dev_graph_builds_lazily(monkeypatch):
+def test_dev_graph_needs_the_model_env_only_when_called(monkeypatch):
     import circuit_sketcher.graph.graph as graph_module
     monkeypatch.delenv("QUICKFIX_MODEL", raising=False)
     monkeypatch.delenv("FALLBACK_MODEL", raising=False)
-    monkeypatch.delitem(graph_module.__dict__, "dev_graph", raising=False)
+    graph_module.dev_graph.cache_clear()
     with pytest.raises(RuntimeError, match="QUICKFIX_MODEL"):
-        graph_module.dev_graph
+        graph_module.dev_graph()
 
 
 def _explanation(lab, cfg):

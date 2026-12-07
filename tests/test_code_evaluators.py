@@ -1,4 +1,4 @@
-from evals.evaluators.code import detected_expected, fault_fixed, rules_clean, sim_ok
+from evals.evaluators.code import detected_expected, edit_ops, fault_fixed, rules_clean, sim_ok
 
 
 def found(*codes, severity="error"):
@@ -37,3 +37,8 @@ def test_fault_fixed_hit_and_miss():
     assert fault_fixed(found(), REF)["score"] == 1
     assert fault_fixed(found("NO_GROUND"), REF) == {"key": "fault_fixed", "score": 0}
     assert fault_fixed(found("FLOATING_NODE"), REF_TWO)["score"] == 0
+
+
+def test_edit_ops_counts_ops_as_a_metric():
+    assert edit_ops({"ops": [1, 2]}) == {"key": "edit_ops", "score": 2}
+    assert edit_ops({"ops": []})["score"] == 0

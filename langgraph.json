@@ -1,0 +1,5 @@
+{
+  "dependencies": ["."],
+  "graphs": {"lab": "circuit_sketcher.graph.graph:dev_graph"},
+  "env": ".env"
+}

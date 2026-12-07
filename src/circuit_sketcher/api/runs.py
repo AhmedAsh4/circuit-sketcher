@@ -75,10 +75,12 @@ def get_config() -> dict:
 
 
 def _run_config(thread_id: str) -> dict:
-    return {"configurable": {"thread_id": thread_id},
+    run_id = uuid.uuid4()
+    # root_run_id repeats run_id: graph nodes cannot read run_id, and verify files its feedback on it.
+    return {"configurable": {"thread_id": thread_id, "root_run_id": str(run_id)},
             "metadata": {"thread_id": thread_id, "arm": "quickfix",
                          "model": os.environ.get("QUICKFIX_MODEL", "")},
-            "run_name": "lab", "run_id": uuid.uuid4()}
+            "run_name": "lab", "run_id": run_id}
 
 
 def _paused(lab, thread_id: str) -> bool:

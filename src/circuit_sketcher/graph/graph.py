@@ -1,4 +1,5 @@
 """The lab graph: import, snapshot, check, propose a fix, ask the user, apply, verify, explain."""
+import functools
 import logging
 import time
 import uuid
@@ -8,6 +9,7 @@ from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
@@ -24,6 +26,7 @@ from ..circuit.netlist import Op
 from ..circuit.schema import Circuit, Issue
 from ..circuitjs.xml_export import export_circuitjs
 from ..circuitjs.xml_import import CircuitJSImportError, import_circuitjs
+from ..feedback import record_feedback
 from ..sim.client import simulate
 from ..sim.parse import SimResult
 from .state import (
@@ -173,13 +176,16 @@ def _apply_edits(state: _GraphState) -> Command[Literal["verify", "explain"]]:
 def _verify_node(sim: Sim) -> Callable[[_GraphState], dict]:
     subgraph = build_verify(sim)
 
-    def verify(state: _GraphState) -> dict:
+    def verify(state: _GraphState, config: RunnableConfig) -> dict:
         out = subgraph.invoke({"circuit": state["circuit"], "sims": {},
                                "unsupported_nodes": state.get("unsupported_nodes", frozenset())})
         verdict = out["verdict"]
         record = _quickfix_record(state["proposal"], accepted=True,
                                   sim_id=None if verdict == "unverified" else out["sim_id"])
         _emit_issues(out["issues"])
+        # The API names the run it starts, but a node's own config no longer carries run_id.
+        record_feedback(config.get("configurable", {}).get("root_run_id"), verdict,
+                        {i.code for i in _errors(state.get("initial_issues", []))}, out["issues"])
         update = {"issues": out["issues"], "sims": out["sims"], "verdict": verdict, "edits": [record]}
         if verdict == "unverified":
             update["outcome"] = UNVERIFIED
@@ -274,11 +280,13 @@ def _ngspice_op(c: Circuit) -> SimResult:
     return simulate(c, [Op()])
 
 
-def __getattr__(name: str):
-    """Build `dev_graph` on first use, so importing this module never needs model env vars."""
-    if name != "dev_graph":
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    graph = build_lab_graph(quickfix=build_quickfix(primary_model(), fallback_model()),
-                            explain_model=primary_model(), sim=_ngspice_op, checkpointer=None)
-    globals()["dev_graph"] = graph
-    return graph
+@functools.cache
+def dev_graph() -> CompiledStateGraph:
+    """The lab graph on the env models with no checkpointer, as a graph factory for langgraph.json.
+
+    A factory, not a module-level graph: the langgraph loader reads module attributes straight from
+    the module dict (a module `__getattr__` is not consulted), and a graph built at import time would
+    make importing this module need the model env vars. Studio supplies the checkpointer.
+    """
+    return build_lab_graph(quickfix=build_quickfix(primary_model(), fallback_model()),
+                           explain_model=primary_model(), sim=_ngspice_op, checkpointer=None)
