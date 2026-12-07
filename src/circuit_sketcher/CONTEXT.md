@@ -8,6 +8,7 @@ One job: turn a drawn circuit into issues a learner can act on, and serve that o
 - `sim/`: the worker client, result parsing, and `validate.py`, the netlist allow list. `../../sim-worker/validate.py` must stay a byte-identical copy.
 - `check.py`: one check: import, static rules, then a bounded operating-point sim.
 - `api/app.py`: `POST /api/check` and `GET /api/health`, with body caps and a per-client rate limit.
+- `api/replays.py`: `GET /api/replays/{gallery_id}`, a recorded real run from `replays/` streamed as SSE; anonymous, no `LIVE_RUNS`.
 
 ## Inputs
 - Reference: `../../tests/fixtures/circuitjs/` (captured XML) and [docs/rulings.md](../../docs/rulings.md).

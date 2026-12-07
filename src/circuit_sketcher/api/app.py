@@ -1,4 +1,4 @@
-"""HTTP API: POST /api/check, GET /api/health, and the live run routes from runs.py."""
+"""HTTP API: POST /api/check, GET /api/health, the live run routes from runs.py and replays.py."""
 import contextlib
 import json
 import os
@@ -15,10 +15,12 @@ from ..check import _default_sim, run_check
 from ..circuitjs.xml_import import MAX_BYTES, CircuitJSImportError
 from ..graph.checkpoint import open_checkpointer
 from ..graph.graph import build_lab_graph
+from .replays import load_replays, router as replays_router
 from .runs import config_router, live_runs, router as runs_router
 
 SIM = _default_sim  # tests set this to None so they never reach the worker
 _MAX_CLIENTS = 10_000
+TOO_MANY = "Too many checks at once. Wait a moment and try again."
 
 
 class RateLimiter:
@@ -60,6 +62,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Circuit Sketcher", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 app.state.limiter = RateLimiter()
 app.state.lab = None  # the lab graph; set by the lifespan, or by tests
+app.state.replays = load_replays()  # recorded runs, read once; tests replace this
 
 
 def _error(status: int, detail: str) -> JSONResponse:
@@ -89,7 +92,7 @@ def health() -> dict:
 @app.post("/api/check")
 async def check(request: Request) -> JSONResponse:
     if not app.state.limiter.allow(request.client.host if request.client else "unknown"):
-        return _error(429, "Too many checks at once. Wait a moment and try again.")
+        return _error(429, TOO_MANY)
     body = await _read_body(request)
     if body is None:
         return _error(413, f"The circuit is too large (over {MAX_BYTES} bytes).")
@@ -112,3 +115,4 @@ async def check(request: Request) -> JSONResponse:
 
 app.include_router(config_router)
 app.include_router(runs_router)
+app.include_router(replays_router)
