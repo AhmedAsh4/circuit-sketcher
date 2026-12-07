@@ -1,6 +1,6 @@
 """A real agent run in the built web app: Fix it, read the proposal, Approve, then the outcome.
 
-Needs LIVE_RUNS=1 (set here), the model keys and QUICKFIX_MODEL in the environment, and the sim
+Needs LIVE_RUNS=1 (set here), the model keys, QUICKFIX_MODEL and FALLBACK_MODEL in .env or the environment, and the sim
 worker on its default URL, because the outcome comes from a simulation. It builds the web app and
 starts the API itself, so it skips when BASE_URL points at a deployment.
 """
@@ -8,6 +8,7 @@ import os
 
 import pytest
 
+from evals.env import missing_live_vars
 from tests.e2e.appserver import serve_app
 
 pytestmark = [pytest.mark.e2e, pytest.mark.network]
@@ -18,12 +19,18 @@ PROPOSAL_MS = 60000
 OUTCOME_MS = 60000
 
 
-@pytest.fixture(scope="module")
-def app_url(tmp_path_factory):
+def require_live_env() -> None:
+    """Skip, naming what is missing, unless this machine can run the agent for real. Reads .env first."""
     if os.environ.get("BASE_URL"):
         pytest.skip("a deployment has no live runs; this test starts its own server")
-    if not os.environ.get("QUICKFIX_MODEL"):
-        pytest.skip("QUICKFIX_MODEL and the model API keys are not set")
+    missing = missing_live_vars()
+    if missing:
+        pytest.skip(f"live run not tried: {', '.join(missing)} not set in .env or the environment")
+
+
+@pytest.fixture(scope="module")
+def app_url(tmp_path_factory):
+    require_live_env()
     with serve_app(tmp_path_factory.mktemp("servers"), {"LIVE_RUNS": "1"}) as base:
         yield base
 

@@ -1,4 +1,5 @@
-"""Live smoke test for the Quick Fix agent. Needs QUICKFIX_MODEL, FALLBACK_MODEL and the API keys.
+"""Live smoke test for the Quick Fix agent. Needs QUICKFIX_MODEL, FALLBACK_MODEL and the API keys, from .env
+or the environment.
 
 Run with: uv run pytest -m network tests/test_quickfix_live.py -v
 """
@@ -9,8 +10,17 @@ from circuit_sketcher.agents.quickfix import build_quickfix, run_quickfix
 from circuit_sketcher.check import check_circuit
 from circuit_sketcher.circuit.edits import apply_edits
 from circuit_sketcher.circuitjs.xml_import import import_circuitjs
+from evals.env import missing_live_vars
 
 pytestmark = pytest.mark.network
+
+
+@pytest.fixture(autouse=True)
+def live_env():
+    """Read .env here, not at import: collection imports this module on every run."""
+    missing = missing_live_vars()
+    if missing:
+        pytest.fail(f"{', '.join(missing)} not set. Put it in .env (gitignored) or the environment.")
 
 
 def test_led_without_resistor_gets_a_fix(fixture_text):

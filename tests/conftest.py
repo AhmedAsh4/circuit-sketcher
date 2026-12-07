@@ -34,6 +34,25 @@ ASTABLE = {"schema_version": 1, "components": [
 ]}
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# The owner's shell may hold these for the baseline and the recordings; unit tests must never trace.
+TRACING_VARS = ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING_V2", "LANGSMITH_API_KEY",
+                "LANGCHAIN_API_KEY")
+
+
+@pytest.fixture(autouse=True)
+def no_tracing(request, monkeypatch):
+    """Clear the LangSmith env for every test not marked `network`. langsmith caches env reads, so the
+    cache is cleared on both sides of the test."""
+    if request.node.get_closest_marker("network"):
+        yield
+        return
+    from langsmith import utils
+
+    for name in TRACING_VARS:
+        monkeypatch.delenv(name, raising=False)
+    utils.get_env_var.cache_clear()
+    yield
+    utils.get_env_var.cache_clear()
 
 
 @pytest.fixture

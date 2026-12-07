@@ -33,8 +33,9 @@ class _Mapper:
             yield from self._token(*data)
 
     def _token(self, message: Any, metadata: dict) -> Iterator[bytes]:
-        # explain's model text arrives once from the model, then again as the message the node
-        # returns. The node's copy only counts when the model streamed nothing (the template path).
+        # explain calls its model with the nostream tag, so today only the node's returned message
+        # (outcome first) arrives here. The guard stays so a model that does stream is never sent twice:
+        # model text arrives first, and the node's copy only counts when the model streamed nothing.
         # `ls_integration == "langgraph"` marks the node's copy; it is undocumented metadata,
         # observed on langgraph 1.2.25. Recheck test_explain_text_streams_once after upgrades.
         if metadata.get("langgraph_node") != "explain" or not message.text:

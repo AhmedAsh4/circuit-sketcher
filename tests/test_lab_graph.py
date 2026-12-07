@@ -103,6 +103,18 @@ def test_no_proposal_outcome(make_lab, fixture_text, cfg):
     assert out["outcome"] == "No valid fix was found."
 
 
+@pytest.mark.parametrize("ops", [
+    [{"op": "remove_component", "component": "R9"}],
+    [{"op": "add_component", "component": {"id": "D1", "kind": "resistor",
+                                           "pins": {"a": "n1", "b": "0"}, "params": {"r": "470"}}}],
+], ids=["unknown-part", "duplicate-id"])
+def test_proposal_that_does_not_apply_is_never_shown(make_lab, fixture_text, cfg, ops):
+    out = _start(make_lab([proposal_message(ops=ops)]), fixture_text(LED_FAULT), cfg)
+    assert "__interrupt__" not in out
+    assert out["outcome"] == "No valid fix was found."
+    assert [e.author for e in out["edits"]] == ["user"]
+
+
 def _check_call(call_id):
     return AIMessage(content="", tool_calls=[{"name": "check_edits", "args": {"ops": FIX_OPS}, "id": call_id}])
 
@@ -177,7 +189,7 @@ def test_explain_model_reply_is_the_explanation(make_lab, fixture_text, cfg):
     lab = make_lab(explain=ScriptedChatModel(responses=[AIMessage("R2 now limits the LED current.")]))
     _start(lab, fixture_text(LED_FAULT), cfg)
     lab.invoke(Command(resume={"type": "approve"}), cfg)
-    assert _explanation(lab, cfg) == "R2 now limits the LED current."
+    assert _explanation(lab, cfg) == "Fixed and checked by simulation. R2 now limits the LED current."
 
 
 def test_failing_explain_model_falls_back_to_the_template(make_lab, fixture_text, cfg):
@@ -187,3 +199,21 @@ def test_failing_explain_model_falls_back_to_the_template(make_lab, fixture_text
     out = lab.invoke(Command(resume={"type": "approve"}), cfg)
     text = _explanation(lab, cfg)
     assert text.startswith(out["outcome"]) and "R2" in text and "D1" in text
+
+
+def test_explain_model_cannot_call_an_unverified_fix_fixed(make_lab, fixture_text, cfg):
+    from tests.fakes import ScriptedChatModel
+    lab = make_lab(sim=down_sim, explain=ScriptedChatModel(responses=[AIMessage("Fixed! The LED works now.")]))
+    _start(lab, fixture_text(LED_FAULT), cfg)
+    lab.invoke(Command(resume={"type": "approve"}), cfg)
+    text = _explanation(lab, cfg)
+    assert text.startswith("Not verified: the simulator is unavailable.")
+
+
+def test_explain_reply_that_already_states_the_outcome_is_not_doubled(make_lab, fixture_text, cfg):
+    from tests.fakes import ScriptedChatModel
+    reply = "Fixed and checked by simulation. R2 now limits the LED current."
+    lab = make_lab(explain=ScriptedChatModel(responses=[AIMessage(reply)]))
+    _start(lab, fixture_text(LED_FAULT), cfg)
+    lab.invoke(Command(resume={"type": "approve"}), cfg)
+    assert _explanation(lab, cfg) == reply

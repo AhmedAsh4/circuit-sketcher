@@ -161,7 +161,7 @@ async def _json_body(request: Request) -> tuple[Any, JSONResponse | None]:
         return None, _error(413, f"The circuit is too large (over {MAX_BYTES} bytes).")
     try:
         return json.loads(body), None
-    except ValueError:
+    except (ValueError, RecursionError):  # a deeply nested body within MAX_BYTES is bad input, not a 500
         return None, None
 
 

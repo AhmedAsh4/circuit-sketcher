@@ -30,7 +30,7 @@ from .prices import PRICES_PER_MTOK, cost_usd_equiv
 DATASET = "rule-faults"
 SPLIT = "dev"
 MAX_CONCURRENCY = 4
-APPROVE =Command(resume={"type": "approve"})
+APPROVE = Command(resume={"type": "approve"})
 
 
 def _ngspice_op(circuit: Circuit) -> SimResult:

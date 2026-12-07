@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from circuit_sketcher.api import app as app_module
 from circuit_sketcher.api.sse import sse
 from circuit_sketcher.circuitjs.xml_import import MAX_BYTES
-from tests.fakes import ScriptedChatModel
+from tests.fakes import ScriptedChatModel, down_sim
 
 LED_FAULT = "circuitjs/led_no_resistor.xml"
 LED_OK = "circuitjs/led_ok.xml"
@@ -145,6 +145,14 @@ def test_run_body_limits(client):
     assert client.post(f"/api/threads/{tid}/runs", json={"circuitjs": "<cir/>", "request": "x"}).status_code == 422
 
 
+def test_deeply_nested_body_is_422_not_500(client, fixture_text):
+    deep = b"[" * 100_000 + b"]" * 100_000
+    tid = _thread(client)
+    assert client.post(f"/api/threads/{tid}/runs", content=deep).status_code == 422
+    _run(client, tid, fixture_text(LED_FAULT))
+    assert client.post(f"/api/threads/{tid}/resume", content=deep).status_code == 422
+
+
 def test_without_live_runs_every_thread_route_is_403(monkeypatch, make_lab):
     monkeypatch.delenv("LIVE_RUNS", raising=False)
     client = _install(monkeypatch, make_lab())
@@ -164,8 +172,20 @@ def test_explain_text_streams_once(monkeypatch, make_lab, fixture_text):
     monkeypatch.setenv("LIVE_RUNS", "1")
     client = _install(monkeypatch, make_lab(explain=ScriptedChatModel(responses=[AIMessage("hi")])))
     events = _events(_run(client, _thread(client), fixture_text(LED_OK)))
-    assert "".join(d["text"] for n, d in events if n == "token") == "hi"
+    assert "".join(d["text"] for n, d in events if n == "token") == "Nothing to fix. hi"
     assert events[-1] == ("done", {"outcome": "Nothing to fix.", "edits": events[-1][1]["edits"]})
+
+
+def test_streamed_explanation_states_an_unverified_outcome(monkeypatch, make_lab, fixture_text):
+    monkeypatch.setenv("LIVE_RUNS", "1")
+    lab = make_lab(sim=down_sim, explain=ScriptedChatModel(responses=[AIMessage("Fixed!")]))
+    client = _install(monkeypatch, lab)
+    tid = _thread(client)
+    _run(client, tid, fixture_text(LED_FAULT))
+    events = _events(_resume(client, tid, {"type": "approve"}))
+    streamed = "".join(d["text"] for n, d in events if n == "token")
+    assert streamed == "Not verified: the simulator is unavailable. Fixed!"
+    assert events[-1][1]["outcome"] == "Not verified: the simulator is unavailable."
 
 
 def test_template_explanation_streams_as_a_token(client, fixture_text):

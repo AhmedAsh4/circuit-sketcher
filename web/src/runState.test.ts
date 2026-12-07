@@ -78,3 +78,10 @@ it('a notice leaves the run idle', () => {
   const v = runReducer(runReducer(initialRun, { type: 'started' }), { type: 'notice', text: 'hello' })
   expect(v).toMatchObject({ status: 'idle', notice: 'hello' })
 })
+
+it('counts approval rounds within a run', () => {
+  const event = { event: 'approval', data: { proposal, issues: [] } } as const
+  const v = play([event, event])
+  expect(v.approval?.round).toBe(2)
+  expect(runReducer(v, { type: 'started' }).approval).toBeNull()
+})

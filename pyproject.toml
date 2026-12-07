@@ -31,7 +31,7 @@ dev = [
     "playwright>=1.65.3",
     "pytest-playwright>=0.10.0",
     "langgraph-cli[inmem]",
-]  # the tests import networkx and the eval modules
+]  # the tests import the eval modules
 
 [build-system]
 requires = ["hatchling"]

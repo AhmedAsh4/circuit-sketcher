@@ -3,7 +3,8 @@ import type { Decision, Proposal } from './opText'
 import type { SseEvent } from './runStream'
 
 export type LogLine = { kind: 'node' | 'done' | 'error'; text: string }
-export type Approval = { proposal: Proposal; decision: Decision | null }
+// round counts the approvals in this run, so a new one is a new card even when the ops repeat.
+export type Approval = { proposal: Proposal; decision: Decision | null; round: number }
 export type RunView = {
   status: 'idle' | 'running' | 'awaiting' | 'done' | 'error'
   replay: { label: string; recordedAt: string; model: string } | null
@@ -52,7 +53,7 @@ function onEvent(view: RunView, { event, data }: SseEvent): RunView {
       return { ...view, explanation: view.explanation + data.text }
     case 'approval':
       // A replay carries on by itself, so only a live run stops to wait for the user.
-      return { ...view, approval: { proposal: data.proposal, decision: null }, status: view.replay ? view.status : 'awaiting' }
+      return { ...view, approval: { proposal: data.proposal, decision: null, round: (view.approval?.round ?? 0) + 1 }, status: view.replay ? view.status : 'awaiting' }
     case 'decision':
       return view.approval ? { ...view, approval: { ...view.approval, decision: data } } : view
     case 'done':

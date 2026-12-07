@@ -22,7 +22,8 @@ export function RunPanel({ view, onDecision }: Props) {
         ))}
       </ol>
       {approval && (
-        <ApprovalCard proposal={approval.proposal} onDecision={onDecision}
+        <ApprovalCard key={`${approval.round}:${JSON.stringify(approval.proposal.ops)}`}
+          proposal={approval.proposal} onDecision={onDecision}
           readOnly={replay !== null || approval.decision !== null} decision={approval.decision} />
       )}
       {explanation && <p className="explanation">{explanation}</p>}

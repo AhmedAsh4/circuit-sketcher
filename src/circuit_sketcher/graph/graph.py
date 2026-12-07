@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.config import get_stream_writer
+from langgraph.constants import TAG_NOSTREAM
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
@@ -134,6 +135,17 @@ def _route(state: _GraphState) -> str:
     return "quickfix" if _errors(state["issues"]) else "explain"
 
 
+def _applies(circuit: Circuit, proposal: Proposal) -> bool:
+    """True when every op applies to a copy of `circuit`. A schema-valid Proposal can still name a
+    part that is not there, so no one is shown a fix before this passes."""
+    try:
+        apply_edits(circuit, proposal.ops)
+    except EditError:
+        logger.info("quickfix proposal does not apply", exc_info=True)
+        return False
+    return True
+
+
 def _quickfix_node(agent, sim: Sim) -> Callable[[_GraphState], dict]:
     def quickfix(state: _GraphState) -> dict:
         rounds = state["rounds"] + 1
@@ -141,7 +153,7 @@ def _quickfix_node(agent, sim: Sim) -> Callable[[_GraphState], dict]:
             proposal = run_quickfix(agent, state["circuit"], state["issues"], _failure(state), sim)
         except ModelBusy:
             return {"rounds": rounds, "proposal": None, "outcome": BUSY}
-        if proposal is None:
+        if proposal is None or not _applies(state["circuit"], proposal):
             return {"rounds": rounds, "proposal": None, "outcome": NO_FIX}
         return {"rounds": rounds, "proposal": proposal}
     return quickfix
@@ -246,13 +258,22 @@ def _explain_node(model: BaseChatModel | None) -> Callable[[_GraphState], dict]:
         text = _template(outcome, records)
         if model is not None:
             try:
+                # nostream: the model's raw text never reaches the token stream, only the message
+                # below does, so what streams is what is stored, outcome first.
                 reply = model.invoke([SystemMessage(_explain_prompt()),
-                                      HumanMessage(_summary(state, outcome, records))])
-                text = reply.text or text
+                                      HumanMessage(_summary(state, outcome, records))],
+                                     config={"tags": [TAG_NOSTREAM]})
+                text = _with_outcome(outcome, reply.text) if reply.text else text
             except Exception:  # the template stands in; the run's result does not depend on wording
                 logger.warning("explain model failed, using the template", exc_info=True)
         return {"outcome": outcome, "messages": [AIMessage(text)]}
     return explain
+
+
+def _with_outcome(outcome: str, reply: str) -> str:
+    """The model's text after the outcome sentence, so it can never claim a result the run did not have."""
+    reply = reply.strip()
+    return reply if reply.startswith(outcome) else f"{outcome} {reply}"
 
 
 def build_lab_graph(*, quickfix, explain_model: BaseChatModel | None, sim: Sim,

@@ -1,7 +1,7 @@
 """Record a real Quick Fix run on a gallery circuit as replays/<gallery_id>.json.
 
-Needs the model settings from .env exported (QUICKFIX_MODEL, FALLBACK_MODEL and their keys) and the
-sim worker up. Run from the repo root: uv run python -m scripts.record_replay led_no_resistor
+Reads the model settings (QUICKFIX_MODEL, FALLBACK_MODEL and their keys) from .env or the environment, and
+needs the sim worker up. Run from the repo root: uv run python -m scripts.record_replay led_no_resistor
 
 The run is real: real models, real sim worker, the same graph the live API runs. Each approval is
 answered with "approve" and recorded as a `decision` event. The file is written only when the run
@@ -24,6 +24,7 @@ from langgraph.types import Command
 from circuit_sketcher.api.replays import REPLAYS_DIR
 from circuit_sketcher.api.sse import graph_events
 from circuit_sketcher.graph.graph import FIXED, build_lab_graph, lab_serde
+from evals.env import load_env
 
 GALLERY_DIR = Path(__file__).resolve().parent.parent / "web" / "src" / "gallery"
 APPROVE = {"type": "approve"}
@@ -109,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("gallery_id", help="a file name in web/src/gallery/ without .xml")
     gallery_id = parser.parse_args(argv).gallery_id
+    load_env()
     source = GALLERY_DIR / f"{gallery_id}.xml"
     if not _ID.match(gallery_id) or not source.is_file():
         print(f"No gallery circuit named {gallery_id!r} in {GALLERY_DIR.name}.", file=sys.stderr)
