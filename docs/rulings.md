@@ -104,3 +104,4 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-07: `verify` is a wrapper node that invokes the verify subgraph, then appends the quickfix EditRecord and emits a second `issues` event with the post-fix issues, since custom events from a nested graph do not reach a parent stream without `subgraphs=True`.
 - 2026-12-07: The explanation is appended to `messages` as an AIMessage (model reply or template). A rejected fix's record keeps the proposal's reason, not the user's reject reason.
 - 2026-12-07: `dev_graph` is built on first attribute access (module `__getattr__`), so importing `graph.py` needs no model env vars.
+- 2026-12-07: Replays are stored as JSON files in the repo, not in Postgres, so anonymous traffic never touches the database (Task 7). Postgres holds only LangGraph checkpoints.

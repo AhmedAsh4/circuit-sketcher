@@ -94,11 +94,11 @@ def make_lab():
     from circuit_sketcher.graph.graph import build_lab_graph, lab_serde
     from tests.fakes import ScriptedChatModel, ok_sim, proposal_message
 
-    def _make(responses=None, fallback=None, sim=ok_sim, explain=None):
+    def _make(responses=None, fallback=None, sim=ok_sim, explain=None, checkpointer=None):
         primary = ScriptedChatModel(responses=[proposal_message()] if responses is None else responses)
         backup = None if fallback is None else ScriptedChatModel(responses=fallback)
         return build_lab_graph(quickfix=build_quickfix(primary, backup), explain_model=explain, sim=sim,
-                               checkpointer=InMemorySaver(serde=lab_serde()))
+                               checkpointer=checkpointer or InMemorySaver(serde=lab_serde()))
     return _make
 
 
