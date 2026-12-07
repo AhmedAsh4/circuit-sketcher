@@ -2,7 +2,8 @@
 # Restore a backup into a named database, creating it if missing. Used for the restore drill.
 # Usage on the VM, as root:  restore.sh <backup.dump.gz | backup.dump> [database]
 # The database defaults to circuit_restore, never the live one: restoring into `circuit` needs
-# RESTORE_INTO_LIVE=yes. pg_restore runs with --clean --if-exists, so a rerun replaces the objects.
+# RESTORE_INTO_LIVE=yes. Into an existing database pg_restore runs with --clean --if-exists, so a
+# rerun replaces the objects; a database it just created gets a plain restore.
 set -euo pipefail
 
 file=${1:?usage: restore.sh <backup.dump.gz|backup.dump> [database]}
@@ -20,21 +21,29 @@ as_pg() {  # tool and args, run as postgres over the local socket (cd /: postgre
 	(cd / && runuser -u postgres -- "$@")
 }
 
+# --clean only for a database that already exists: in a fresh one the drops have nothing to
+# act on and can fail on objects like schema public, which makes pg_restore exit non-zero.
+# (--if-exists is only valid together with --clean.)
+restore_flags=(--clean --if-exists)
 if [ -z "$(as_pg psql -X -q -t -A -c "SELECT 1 FROM pg_database WHERE datname = '$db'")" ]; then
 	as_pg createdb --owner circuit "$db"
+	restore_flags=()
 fi
 
 # Streamed through stdin, so the file needs no permissions for the postgres user.
 case $file in
 	*.gz) gzip -dc "$file" ;;
 	*) cat "$file" ;;
-esac | as_pg pg_restore --clean --if-exists --dbname "$db"
+esac | as_pg pg_restore "${restore_flags[@]}" --dbname "$db"
 
 echo "restored $(basename "$file") into $db"
+missing=0
 for table in checkpoints checkpoint_blobs checkpoint_writes; do
 	if [ "$(as_pg psql -X -q -t -A -d "$db" -c "SELECT to_regclass('public.$table') IS NOT NULL")" = t ]; then
 		echo "$table: $(as_pg psql -X -q -t -A -d "$db" -c "SELECT count(*) FROM $table") rows"
 	else
 		echo "$table: missing"
+		missing=1
 	fi
 done
+[ "$missing" = 0 ] || { echo "a checkpoint table is missing from the restore" >&2; exit 1; }

@@ -1,5 +1,8 @@
 # Installed to /etc/caddy/Caddyfile by deploy.sh. SITE_HOST comes from
-# /etc/circuit-sketcher/env through the caddy.service drop-in bootstrap.sh writes.
+# /etc/circuit-sketcher/caddy.env (SITE_HOST only, copied from the app's env file by bootstrap.sh)
+# through the caddy.service drop-in bootstrap.sh writes. Caddy never sees the app's secrets.
+# The admin endpoint stays on (default localhost:2019): deploy.sh's `systemctl reload-or-restart
+# caddy` runs the package unit's `caddy reload`, which posts the new config to it.
 {$SITE_HOST} {
 	header {
 		X-Content-Type-Options nosniff

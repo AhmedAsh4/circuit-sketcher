@@ -5,13 +5,16 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# Root: it reads backup.env (mode 0600) and runs pg_dump as postgres through runuser.
-User=root
+# postgres: pg_dump connects over the local socket with peer auth. systemd reads backup.env as
+# root before it drops to this user, so the file stays root 0600.
+User=postgres
+Group=postgres
 # Holds BACKUP_PAR_URL. systemd reads it, so the script never opens the file or prints the URL.
-EnvironmentFile=/etc/circuit-sketcher/backup.env
+# The leading "-": until the owner creates the file the unit still runs, and backup.sh skips.
+EnvironmentFile=-/etc/circuit-sketcher/backup.env
 ExecStart=/usr/bin/bash /usr/local/lib/circuit-sketcher/backup.sh
 TimeoutStartSec=20min
+NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-NoNewPrivileges=yes

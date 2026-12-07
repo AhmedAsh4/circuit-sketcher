@@ -10,7 +10,7 @@ One job: put a git ref live on the VM, and take it back if it fails. The owner's
 - Measured numbers: [docs/design-notes/deploy-baseline.md](../docs/design-notes/deploy-baseline.md).
 
 ## Inputs
-- Outside the repo: the SSH host alias cs-vm in the owner's SSH config, the env file /etc/circuit-sketcher/env on the VM (`SITE_HOST`, `SIM_WORKER_URL`, `DATABASE_URL` from bootstrap, model and LangSmith keys), and /etc/circuit-sketcher/backup.env (`BACKUP_PAR_URL`, a secret).
+- Outside the repo: the SSH host alias cs-vm in the owner's SSH config, the env file /etc/circuit-sketcher/env on the VM (`SITE_HOST`, `SIM_WORKER_URL`, `DATABASE_URL` from bootstrap, model and LangSmith keys), /etc/circuit-sketcher/caddy.env (`SITE_HOST` only, for Caddy, from bootstrap), and /etc/circuit-sketcher/backup.env (`BACKUP_PAR_URL`, a secret).
 
 Do NOT load: `.superpowers/deploy/` logs unless debugging a deploy.
 

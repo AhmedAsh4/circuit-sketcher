@@ -125,13 +125,33 @@ for port in 80 443; do
 done
 netfilter-persistent save >/dev/null
 
-# Caddy reads SITE_HOST from the app's env file.
+# Caddy gets SITE_HOST only, from its own file. The app's env file holds DATABASE_URL and the
+# model keys, which must stay out of the internet-facing process. Same sed as deploy.sh's smoke.
+site=$(sed -n 's/^SITE_HOST=//p' "$env_file" | tail -n 1)
+case $site in
+	'' | *[!A-Za-z0-9.-]*)
+		echo "SITE_HOST in $env_file is missing or not a host name; see deploy/README.md owner step 5" >&2
+		exit 1 ;;
+esac
+caddy_env=/etc/circuit-sketcher/caddy.env
+restart_caddy=no
+# Written before the drop-in, so the drop-in never points at a missing file.
+if [ "$(cat "$caddy_env" 2>/dev/null)" != "SITE_HOST=$site" ]; then
+	printf 'SITE_HOST=%s\n' "$site" > "$caddy_env"
+	restart_caddy=yes
+fi
+chown root:root "$caddy_env"
+chmod 0644 "$caddy_env"
 install -d /etc/systemd/system/caddy.service.d
 dropin=/etc/systemd/system/caddy.service.d/circuit-sketcher.conf
-want=$'[Service]\nEnvironmentFile=/etc/circuit-sketcher/env'
+# Rewriting the whole file also drops the old EnvironmentFile=/etc/circuit-sketcher/env line.
+want=$'[Service]\nEnvironmentFile=/etc/circuit-sketcher/caddy.env'
 if [ "$(cat "$dropin" 2>/dev/null)" != "$want" ]; then
 	printf '%s\n' "$want" > "$dropin"
 	systemctl daemon-reload
+	restart_caddy=yes
 fi
 systemctl enable --now docker caddy >/dev/null
+# A restart, not a reload: the running process keeps its old environment until it is replaced.
+[ "$restart_caddy" = no ] || systemctl restart caddy
 echo "bootstrap ok"
