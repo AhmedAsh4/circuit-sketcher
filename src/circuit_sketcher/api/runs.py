@@ -13,13 +13,14 @@ from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from langgraph.types import Command
 from pydantic import TypeAdapter, ValidationError
 
 from ..circuit.edits import EditError, apply_edits
 from ..graph.state import Decision, EditDecision
-from .sse import graph_events
+from .sse import OOPS, graph_events
 
 logger = logging.getLogger(__name__)
 
@@ -84,14 +85,45 @@ def _paused(lab, thread_id: str) -> bool:
     return bool(lab.get_state({"configurable": {"thread_id": thread_id}}).interrupts)
 
 
-def _claim(lab, thread_id: str, *, want_paused: bool) -> tuple[threading.Lock, JSONResponse | None]:
-    """Take the thread's lock if it is idle and paused (or not) as wanted. Else a 409, lock not held."""
+def _decision_error(lab, thread_id: str, decision) -> str | None:
+    """Why an edit decision cannot apply to the thread's circuit, or None when it can."""
+    if not isinstance(decision, EditDecision):
+        return None
+    if not 1 <= len(decision.ops) <= MAX_EDIT_OPS:
+        return EDIT_COUNT.format(max=MAX_EDIT_OPS)
+    circuit = lab.get_state({"configurable": {"thread_id": thread_id}}).values["circuit"]
+    try:
+        apply_edits(circuit, decision.ops)
+    except EditError as err:
+        return err.reason
+    return None
+
+
+def _refusal(lab, thread_id: str, want_paused: bool, decision) -> JSONResponse | None:
+    if _paused(lab, thread_id) != want_paused:
+        return JSONResponse({"detail": NOT_PAUSED if want_paused else PAUSED}, status_code=409)
+    if (reason := _decision_error(lab, thread_id, decision)) is not None:
+        return JSONResponse({"detail": reason}, status_code=422)
+    return None
+
+
+def _admit(lab, thread_id: str, *, want_paused: bool,
+           decision=None) -> "tuple[threading.Lock | None, JSONResponse | None]":
+    """Take the thread's lock if the run may start. Blocking (reads state), so call it off the loop.
+
+    On any refusal or error the lock is not held and the response says why.
+    """
     lock = _LOCKS.setdefault(thread_id, threading.Lock())
     if not lock.acquire(blocking=False):
-        return lock, JSONResponse({"detail": BUSY}, status_code=409)
-    if _paused(lab, thread_id) != want_paused:
+        return None, JSONResponse({"detail": BUSY}, status_code=409)
+    try:
+        refusal = _refusal(lab, thread_id, want_paused, decision)
+    except Exception:
+        logger.exception("could not read the state of thread %s", thread_id)
+        refusal = JSONResponse({"detail": OOPS}, status_code=500)
+    if refusal is not None:
         lock.release()
-        return lock, JSONResponse({"detail": NOT_PAUSED if want_paused else PAUSED}, status_code=409)
+        return None, refusal
     return lock, None
 
 
@@ -153,24 +185,10 @@ async def start_run(request: Request, thread_id: str = Depends(_thread_id),
     graph_input = _run_input(payload)
     if graph_input is None:
         return JSONResponse({"detail": BAD_RUN}, status_code=422)
-    lock, conflict = _claim(lab, thread_id, want_paused=False)
-    if conflict is not None:
-        return conflict
+    lock, refusal = await run_in_threadpool(_admit, lab, thread_id, want_paused=False)
+    if refusal is not None:
+        return refusal
     return _stream(lab, graph_input, thread_id, lock)
-
-
-def _decision_error(lab, thread_id: str, decision) -> str | None:
-    """Why an edit decision cannot apply to the thread's circuit, or None when it can."""
-    if not isinstance(decision, EditDecision):
-        return None
-    if not 1 <= len(decision.ops) <= MAX_EDIT_OPS:
-        return EDIT_COUNT.format(max=MAX_EDIT_OPS)
-    circuit = lab.get_state({"configurable": {"thread_id": thread_id}}).values["circuit"]
-    try:
-        apply_edits(circuit, decision.ops)
-    except EditError as err:
-        return err.reason
-    return None
 
 
 @router.post("/{thread_id}/resume", response_model=None)
@@ -183,18 +201,16 @@ async def resume(request: Request, thread_id: str = Depends(_thread_id),
         decision = _DECISION.validate_python(payload)
     except ValidationError:
         return JSONResponse({"detail": BAD_DECISION}, status_code=422)
-    lock, conflict = _claim(lab, thread_id, want_paused=True)
-    if conflict is not None:
-        return conflict
-    if (reason := _decision_error(lab, thread_id, decision)) is not None:
-        lock.release()
-        return JSONResponse({"detail": reason}, status_code=422)
+    lock, refusal = await run_in_threadpool(_admit, lab, thread_id, want_paused=True, decision=decision)
+    if refusal is not None:
+        return refusal
     # A plain dict: the checkpoint stores it, and the approve node validates it again.
     return _stream(lab, Command(resume=decision.model_dump(mode="json")), thread_id, lock)
 
 
 @router.get("/{thread_id}")
-def get_thread(thread_id: str = Depends(_thread_id), lab=Depends(_lab)) -> dict:
+def get_thread(  # plain def: FastAPI runs it in the threadpool, so get_state stays off the loop
+        thread_id: str = Depends(_thread_id), lab=Depends(_lab)) -> dict:
     state = lab.get_state({"configurable": {"thread_id": thread_id}})
     if not state.values:
         raise HTTPException(404, NOT_FOUND)

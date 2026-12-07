@@ -35,6 +35,8 @@ class _Mapper:
     def _token(self, message: Any, metadata: dict) -> Iterator[bytes]:
         # explain's model text arrives once from the model, then again as the message the node
         # returns. The node's copy only counts when the model streamed nothing (the template path).
+        # `ls_integration == "langgraph"` marks the node's copy; it is undocumented metadata,
+        # observed on langgraph 1.2.25. Recheck test_explain_text_streams_once after upgrades.
         if metadata.get("langgraph_node") != "explain" or not message.text:
             return
         from_model = isinstance(message, AIMessageChunk) or metadata.get("ls_integration") != "langgraph"

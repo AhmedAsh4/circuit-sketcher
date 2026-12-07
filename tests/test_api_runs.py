@@ -183,6 +183,40 @@ def test_graph_failure_becomes_error_event(monkeypatch, make_lab, fixture_text, 
     assert "boom" in caplog.text
 
 
+def _fail_get_state_once(monkeypatch, lab):
+    real = lab.get_state
+    calls = {"n": 0}
+
+    def flaky(config, *a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("database down")
+        return real(config, *a, **k)
+
+    monkeypatch.setattr(lab, "get_state", flaky)
+
+
+def test_state_read_failure_on_run_releases_the_lock(client, fixture_text, monkeypatch, caplog):
+    lab = app_module.app.state.lab
+    tid = _thread(client)
+    _fail_get_state_once(monkeypatch, lab)
+    resp = _run(client, tid, fixture_text(LED_FAULT))
+    assert resp.status_code == 500 and resp.json() == {"detail": "Something went wrong on our side. Try again."}
+    assert "database down" in caplog.text
+    resp = _run(client, tid, fixture_text(LED_FAULT))
+    assert resp.status_code == 200 and _events(resp)[-1][0] == "approval"
+
+
+def test_state_read_failure_on_resume_releases_the_lock(client, fixture_text, monkeypatch):
+    lab = app_module.app.state.lab
+    tid = _thread(client)
+    _run(client, tid, fixture_text(LED_FAULT))
+    _fail_get_state_once(monkeypatch, lab)
+    assert _resume(client, tid, {"type": "approve"}).status_code == 500
+    resp = _resume(client, tid, {"type": "approve"})
+    assert resp.status_code == 200 and _events(resp)[-1][0] == "done"
+
+
 def test_disconnect_does_not_stop_the_run(client, fixture_text):
     tid = _thread(client)
     with client.stream("POST", f"/api/threads/{tid}/runs",
