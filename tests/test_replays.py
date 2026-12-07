@@ -136,10 +136,11 @@ def test_record_runs_the_graph_and_approves(make_lab, fixture_text):
 _LEAKY = [  # built at run time, so no key-shaped literal sits in the repo
     "AIza" + "a1B2_c3-D4" * 4, "gsk_" + "x" * 24, "lsv2_pt_" + "9" * 24, "sk-" + "ant-api03-" + "z" * 20,
     "sk-" + "proj_" + "Q" * 20, "C:\\Users\\someone\\.env", "/home/runner/work", "/Users/someone/x",
-    "/tmp/pytest-of-x", "/var/lib/x", "/srv/app", "/opt/app", "my API_KEY here",
+    "/tmp/pytest-of-x", "/var/lib/x", "/srv/app", "/opt/app", "F:/circuit-sketcher/web/src/x", "\"/home/ahmed/x\"", "/tmp/abc",
 ]
 _CLEAN = ["Fixed and checked by simulation.", "https://example.org/a", "task-1234567890123456789",
-          "Put R2 in series with D1.", "risk-assessment-of-the-circuit", "token", "R1:a"]
+          "Put R2 in series with D1.", "risk-assessment-of-the-circuit", "token", "R1:a",
+          "Never share your api key.", "Set the api-key header.", "https://example.com/opt/x", "see http://host/var/log/x"]
 
 
 @pytest.mark.parametrize("text", _LEAKY)
@@ -150,6 +151,11 @@ def test_leak_pattern_catches_keys_and_paths(text):
 @pytest.mark.parametrize("text", _CLEAN)
 def test_leak_pattern_leaves_ordinary_text_alone(text):
     assert not record_replay.LEAK_PATTERN.search(json.dumps({"x": text}))
+
+
+@pytest.mark.parametrize("path", sorted(record_replay.GALLERY_DIR.glob("*.xml")), ids=lambda p: p.name)
+def test_leak_pattern_leaves_the_gallery_circuits_alone(path):
+    assert not record_replay.LEAK_PATTERN.search(json.dumps({"circuitjs": path.read_text(encoding="utf-8")}))
 
 
 @pytest.mark.parametrize("model", [_LEAKY[0], _LEAKY[1], _LEAKY[5]])

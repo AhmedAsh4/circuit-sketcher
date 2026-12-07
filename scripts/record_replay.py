@@ -34,7 +34,7 @@ _ID = re.compile(r"^[a-z0-9_]+$")
 # recorder checks it before writing and the test checks it on every committed file.
 LEAK_PATTERN = re.compile(
     r"AIza[0-9A-Za-z_-]{30,}|gsk_[A-Za-z0-9]{20,}|lsv2_[A-Za-z0-9_]{20,}|\bsk-[A-Za-z0-9_-]{16,}"
-    r"|(?i:api[_-]?key)|\b[A-Za-z]:\\|/(?:home|Users|tmp|var|srv|opt)/")
+    r"|(?<!\w)[A-Za-z]:[\\/]|(?<![\w.:/])/(?:home|Users|tmp|var|srv|opt)/[\w.-]+")
 
 
 class NotRecordable(Exception):
