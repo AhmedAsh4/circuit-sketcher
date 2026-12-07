@@ -29,6 +29,12 @@ GALLERY_DIR = Path(__file__).resolve().parent.parent / "web" / "src" / "gallery"
 APPROVE = {"type": "approve"}
 MAX_APPROVALS = 5  # a run asks once per round; this only stops a loop that never ends
 _ID = re.compile(r"^[a-z0-9_]+$")
+# What a replay must never hold: this project's key shapes (Gemini, Groq, LangSmith, generic sk-) and local
+# paths (Windows drive, common Unix roots). Matched against the serialized JSON. One source of truth: the
+# recorder checks it before writing and the test checks it on every committed file.
+LEAK_PATTERN = re.compile(
+    r"AIza[0-9A-Za-z_-]{30,}|gsk_[A-Za-z0-9]{20,}|lsv2_[A-Za-z0-9_]{20,}|\bsk-[A-Za-z0-9_-]{16,}"
+    r"|(?i:api[_-]?key)|\b[A-Za-z]:\\|/(?:home|Users|tmp|var|srv|opt)/")
 
 
 class NotRecordable(Exception):
@@ -62,6 +68,12 @@ def require_fixed(events: list[dict]) -> None:
         raise NotRecordable(f"The run did not end fixed ({shown}). Nothing was written.")
 
 
+def require_clean(replay: dict) -> None:
+    """Raise NotRecordable when the serialized replay looks like it holds a key or a local path. Never echoes the match."""
+    if LEAK_PATTERN.search(json.dumps(replay)):
+        raise NotRecordable("The replay holds something that looks like a key or a local path. Nothing was written.")
+
+
 def record(lab, xml: str, *, gallery_id: str, model: str, today: str | None = None,
            clock: Callable[[], float] = time.monotonic) -> dict:
     """Run `xml` through `lab`, approving every interrupt on the same thread. Raises NotRecordable."""
@@ -77,8 +89,10 @@ def record(lab, xml: str, *, gallery_id: str, model: str, today: str | None = No
             break
         graph_input = Command(resume=dict(APPROVE))
     require_fixed(events)
-    return {"gallery_id": gallery_id, "recorded_at": today or date.today().isoformat(), "model": model,
-            "events": events}
+    replay = {"gallery_id": gallery_id, "recorded_at": today or date.today().isoformat(), "model": model,
+              "events": events}
+    require_clean(replay)
+    return replay
 
 
 def _live_lab():

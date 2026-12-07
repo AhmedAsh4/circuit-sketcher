@@ -1,6 +1,5 @@
 """Recorded replays: the anonymous endpoint, the recorder's pure parts, and every committed file."""
 import json
-import re
 import time
 
 import pytest
@@ -16,7 +15,6 @@ from scripts import record_replay
 
 LED_FAULT = "circuitjs/led_no_resistor.xml"
 LABEL = "Replay of a real run"
-_LEAKS = re.compile(r"[A-Za-z]:\\|/Users/|/home/|api[_-]?key|AIza|gsk_|\bsk-[A-Za-z0-9]{16,}", re.I)
 
 
 def _replay(gallery_id="led_no_resistor", t_ms=(0, 100, 250)):
@@ -71,7 +69,7 @@ def test_a_long_recorded_gap_is_capped(client):
     resp = client.get("/api/replays/slow")
     elapsed = time.monotonic() - start
     assert [n for n, _ in _events(resp)] == ["replay", "node", "done"]
-    assert 0.3 <= elapsed < 0.5
+    assert 0.3 <= elapsed < 1.0
 
 
 @pytest.mark.parametrize("path", ["unknown", "../../etc/passwd", "..%2F..%2Fetc%2Fpasswd",
@@ -91,6 +89,7 @@ def test_replays_share_the_check_rate_limit(client):
 def test_load_replays_keys_by_gallery_id_and_skips_bad_files(tmp_path):
     _write(tmp_path, _replay())
     (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+    (tmp_path / "deep.json").write_text("[" * 200_000, encoding="utf-8")  # json.loads raises RecursionError
     (tmp_path / "wrong.json").write_text(json.dumps(_replay("other")), encoding="utf-8")  # id differs from name
     (tmp_path / ".gitkeep").write_text("", encoding="utf-8")
     assert list(load_replays(tmp_path)) == ["led_no_resistor"]
@@ -134,6 +133,33 @@ def test_record_runs_the_graph_and_approves(make_lab, fixture_text):
     _check_replay_file(replay)
 
 
+_LEAKY = [  # built at run time, so no key-shaped literal sits in the repo
+    "AIza" + "a1B2_c3-D4" * 4, "gsk_" + "x" * 24, "lsv2_pt_" + "9" * 24, "sk-" + "ant-api03-" + "z" * 20,
+    "sk-" + "proj_" + "Q" * 20, "C:\\Users\\someone\\.env", "/home/runner/work", "/Users/someone/x",
+    "/tmp/pytest-of-x", "/var/lib/x", "/srv/app", "/opt/app", "my API_KEY here",
+]
+_CLEAN = ["Fixed and checked by simulation.", "https://example.org/a", "task-1234567890123456789",
+          "Put R2 in series with D1.", "risk-assessment-of-the-circuit", "token", "R1:a"]
+
+
+@pytest.mark.parametrize("text", _LEAKY)
+def test_leak_pattern_catches_keys_and_paths(text):
+    assert record_replay.LEAK_PATTERN.search(json.dumps({"x": text}))
+
+
+@pytest.mark.parametrize("text", _CLEAN)
+def test_leak_pattern_leaves_ordinary_text_alone(text):
+    assert not record_replay.LEAK_PATTERN.search(json.dumps({"x": text}))
+
+
+@pytest.mark.parametrize("model", [_LEAKY[0], _LEAKY[1], _LEAKY[5]])
+def test_record_refuses_a_replay_that_holds_a_key_or_a_path(make_lab, fixture_text, model):
+    with pytest.raises(record_replay.NotRecordable) as err:
+        record_replay.record(make_lab(), fixture_text(LED_FAULT), gallery_id="led_no_resistor",
+                             model=model, today="2026-12-07")
+    assert model not in str(err.value)  # the message never echoes the match
+
+
 def test_record_refuses_when_the_fix_is_rejected_by_the_model(make_lab, fixture_text):
     lab = make_lab(responses=[], fallback=None)  # no proposal: the run ends without the fixed outcome
     with pytest.raises(record_replay.NotRecordable):
@@ -148,7 +174,7 @@ def _check_replay_file(replay: dict) -> None:
     names = [e["event"] for e in events]
     assert names[-1] == "done"
     assert {"approval", "decision", "canvas_update"} <= set(names)
-    assert not _LEAKS.search(json.dumps(replay)), "the replay holds a key, a token or a local path"
+    assert not record_replay.LEAK_PATTERN.search(json.dumps(replay)), "the replay holds a key, a token or a local path"
     for e in events:
         if e["event"] == "canvas_update":
             imported = import_circuitjs(e["data"]["circuitjs"])

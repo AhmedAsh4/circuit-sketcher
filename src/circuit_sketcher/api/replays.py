@@ -41,7 +41,7 @@ def load_replays(directory: Path = REPLAYS_DIR) -> dict[str, dict]:
     for path in sorted(directory.glob("*.json")):
         try:
             replay = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             logger.exception("could not read replay file %s", path.name)
             continue
         if _valid(replay, path.stem):
