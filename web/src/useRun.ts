@@ -47,7 +47,7 @@ export function useRun(sim: Sim | null) {
 
   const startLive = useCallback(() => {
     if (!sim) return
-    dispatch({ type: 'started' })
+    dispatch({ type: 'started', at: performance.now() })
     void drive(async function* (signal) {
       thread.current = await createThread(signal)
       yield* openStream(`/api/threads/${thread.current}/runs`, { circuitjs: sim.exportCircuit(), request: 'fix' }, signal)
@@ -56,7 +56,7 @@ export function useRun(sim: Sim | null) {
 
   // A replay is only offered for the unedited example; a missing replay file is a 404.
   const startReplay = useCallback((galleryId: string) => {
-    dispatch({ type: 'started' })
+    dispatch({ type: 'started', at: performance.now() })
     void drive((signal) => openStream(`/api/replays/${encodeURIComponent(galleryId)}`, undefined, signal), (err) => {
       if (!(err instanceof HttpError) || err.status !== 404) return false
       dispatch({ type: 'notice', text: SIGN_IN_NOTICE })

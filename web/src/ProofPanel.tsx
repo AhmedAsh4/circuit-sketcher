@@ -2,20 +2,14 @@
 // its part's limit. Only measured values appear; a missing one is said in words, never drawn.
 import type { CSSProperties } from 'react'
 import type { CheckResponse, Measurement } from './checkLoop'
+import { stripScale } from './strip'
 import { formatSI } from './units'
 
 type Props = { before: CheckResponse | null; after: CheckResponse; touched: string[] }
 
 const NOT_VERIFIED = 'Not verified: the simulator is unavailable.'
-const HEADROOM = 1.15 // the strip runs a little past the largest value
-const MAX_LIMITS = 3 // but never past three limits, so a huge value cannot squash the rest
-
-export type StripScale = { end: number; beforePast: boolean; afterPast: boolean }
-
-export function stripScale(before: number | null, after: number, limit: number): StripScale {
-  const end = Math.min(HEADROOM * Math.max(before ?? 0, after, limit), MAX_LIMITS * limit)
-  return { end, beforePast: before !== null && before > end, afterPast: after > end }
-}
+// Past this share of the strip the limit label sits left of its tick, so it stays inside the strip.
+const FLIP_AT = 0.6
 
 const key = (m: Measurement) => `${m.component}:${m.quantity}`
 const errors = (r: CheckResponse) => r.issues.filter((i) => i.severity === 'error').length
@@ -28,6 +22,19 @@ function summary(before: CheckResponse | null, after: CheckResponse): string {
 }
 
 type RowProps = { after: Measurement; before: Measurement | null; missing: string }
+type Side = 'is-before' | 'is-after'
+
+// A value on the strip; one past its end sits on the end, behind a break, with its figure beside it.
+function Mark({ m, side, past, end }: { m: Measurement; side: Side; past: boolean; end: number }) {
+  if (!past) return <span className={`mark ${side}`} style={at(m.value, end)} aria-hidden="true" />
+  return (
+    <span className={`strip-past ${side}`} aria-hidden="true">
+      <span className="break" />
+      <span className={`mark ${side}`} />
+      <span className="num">{formatSI(m.value, m.unit)}</span>
+    </span>
+  )
+}
 
 function StripRow({ after, before, missing }: RowProps) {
   const limit = after.limit!
@@ -38,12 +45,11 @@ function StripRow({ after, before, missing }: RowProps) {
       <p className="proof-part"><span className="num">{after.component}</span>{` ${after.quantity}`}</p>
       <div className="strip">
         <span className="strip-line" aria-hidden="true" />
-        <span className="strip-limit" style={at(limit, scale.end)}>
+        <span className={`strip-limit${limit / scale.end > FLIP_AT ? ' is-flipped' : ''}`} style={at(limit, scale.end)}>
           <span className="num">{`limit ${formatSI(limit, after.unit)}`}</span>
         </span>
-        {before && <span className="mark is-before" style={at(before.value, scale.end)} aria-hidden="true" />}
-        <span className="mark is-after" style={at(after.value, scale.end)} aria-hidden="true" />
-        {(scale.beforePast || scale.afterPast) && <span className="break" aria-hidden="true" />}
+        {before && <Mark m={before} side="is-before" past={scale.beforePast} end={scale.end} />}
+        <Mark m={after} side="is-after" past={scale.afterPast} end={scale.end} />
       </div>
       <dl className="proof-figures">
         <div><dt>Before</dt><dd className={before ? 'num is-before' : 'is-missing'}>{before ? fig(before) : missing}</dd></div>

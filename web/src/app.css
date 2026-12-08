@@ -70,11 +70,16 @@ button:disabled { color: var(--color-muted); border-color: var(--color-rule-2); 
 .strip-line::before { left: 0; } .strip-line::after { right: 0; }
 .strip-limit { position: absolute; left: calc(var(--at) * 100%); top: 0; bottom: 0; width: var(--rule-hair); background: var(--color-rule); }
 .strip-limit .num { position: absolute; top: 0; left: var(--space-2xs); font-size: var(--text-xs); white-space: nowrap; line-height: 1; }
+.strip-limit.is-flipped .num { left: auto; right: var(--space-2xs); } /* a tick near the end keeps its label inside the strip */
 .mark { position: absolute; left: calc(var(--at) * 100%); top: calc(var(--axis) - var(--space-xs)); width: var(--rule-heavy); height: var(--space-md); transform: translateX(-50%); }
 .mark.is-before { background: var(--color-pencil); }
 .mark.is-after { width: calc(var(--rule-heavy) * 2); background: var(--color-ink); }
-/* A value past the strip's end sits on the end tick; the break says the string is not to scale there. */
-.break { position: absolute; right: var(--space-sm); top: calc(var(--axis) - var(--space-sm) / 2); width: var(--space-xs); height: var(--space-sm); background: var(--color-paper-2); border-inline: var(--rule-hair) solid var(--color-rule); transform: skewX(-24deg); }
+/* A value past the strip's end sits on the end, behind a break in the string, its figure above it. */
+.strip-past { position: absolute; top: 0; bottom: 0; right: 0; width: 0; }
+.strip-past .mark { left: 0; }
+.strip-past .break { position: absolute; right: var(--space-sm); top: calc(var(--axis) - var(--space-sm) / 2); width: var(--space-xs); height: var(--space-sm); background: var(--color-paper-2); border-inline: var(--rule-hair) solid var(--color-rule); transform: skewX(-24deg); }
+.strip-past .num { position: absolute; top: 0; right: 0; font-size: var(--text-xs); white-space: nowrap; line-height: 1; }
+.strip-past.is-before .num { color: var(--color-pencil); }
 .proof-figures { display: flex; gap: var(--space-lg); margin: var(--space-2xs) 0 0; }
 .proof-figures div { display: flex; gap: var(--space-xs); align-items: baseline; }
 .proof-figures dt { font-size: var(--text-sm); color: var(--color-muted); }

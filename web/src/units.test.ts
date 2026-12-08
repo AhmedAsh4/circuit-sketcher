@@ -19,3 +19,15 @@ it('handles zero, negatives and the ends of the prefix range', () => {
   expect(formatSI(2.2e6, 'ohm')).toBe('2.20 MΩ')
   expect(formatSI(4.7e-12, 'W')).toBe('4.70 pW')
 })
+
+it('carries 0.9996 A up to 1.00 A', () => {
+  expect(formatSI(0.9996, 'A')).toBe('1.00 A')
+})
+
+it('stops at M and p and never writes an exponent', () => {
+  expect(formatSI(1e9, 'ohm')).toBe('1000 MΩ')
+  expect(formatSI(999.96e6, 'ohm')).toBe('1000 MΩ')
+  expect(formatSI(1.234e10, 'ohm')).toBe('12340 MΩ')
+  expect(formatSI(1e-15, 'A')).toBe('0.00100 pA')
+  expect(formatSI(1e-20, 'A')).toBe('0.00 pA')
+})

@@ -18,7 +18,7 @@ beforeEach(() => { host = document.createElement('div'); document.body.append(ho
 afterEach(() => { act(() => root.unmount()); host.remove() })
 
 function approval(view: RunView): RunView {
-  return runReducer(view, { type: 'event', event: { event: 'approval', data: { proposal, issues: [] } } })
+  return runReducer(view, { type: 'event', event: { event: 'approval', data: { proposal, issues: [] } }, at: 0 })
 }
 
 function type(input: HTMLInputElement, value: string) {
@@ -30,7 +30,7 @@ function type(input: HTMLInputElement, value: string) {
 
 it('a second approval starts with fresh values, even for the same proposal', () => {
   const onDecision = vi.fn()
-  const round1 = approval(runReducer(initialRun, { type: 'started' }))
+  const round1 = approval(runReducer(initialRun, { type: 'started', at: 0 }))
   act(() => root.render(<RunPanel view={round1} onDecision={onDecision} />))
   type(host.querySelector<HTMLInputElement>('input[type="number"]')!, '330')
 
@@ -43,22 +43,25 @@ it('a second approval starts with fresh values, even for the same proposal', () 
   expect(edit.disabled).toBe(true)
 })
 
+// Events arrive at 1000, 3400, 4400 ... ms after a run that starts at 0.
+const TIMES = [1000, 3400, 4400, 5400]
 function events(view: RunView, ...list: { event: string; data: unknown }[]): RunView {
-  return list.reduce((v, event, i) => runReducer(v, { type: 'event', event, at: (i + 1) * 1000 }), view)
+  return list.reduce((v, event, i) => runReducer(v, { type: 'event', event, at: TIMES[i] }), view)
 }
 
 it('shows the run as timeline steps, not a log', () => {
-  const view = events(runReducer(initialRun, { type: 'started' }),
+  const view = events(runReducer(initialRun, { type: 'started', at: 0 }),
     { event: 'node', data: { name: 'ingest' } }, { event: 'node', data: { name: 'check' } })
   act(() => root.render(<RunPanel view={view} onDecision={vi.fn()} />))
   const region = host.querySelector('section[aria-label="Agent run"]')!
   const rows = [...region.querySelectorAll('li')].map((li) => li.textContent)
-  expect(rows.slice(0, 3)).toEqual(['doneRead the drawing1.0 s', 'workingCheck', 'waitingPropose a fix'])
+  // each step's time is its own: from the event before it to its own event
+  expect(rows.slice(0, 4)).toEqual(['doneRead the drawing1.0 s', 'doneCheck2.4 s', 'workingPropose a fix', 'waitingYour approval'])
   expect(region.querySelector('.runlog')).toBeNull()
 })
 
 it('a replay is one muted line and shows no playback times', () => {
-  const view = events(runReducer(initialRun, { type: 'started' }),
+  const view = events(runReducer(initialRun, { type: 'started', at: 0 }),
     { event: 'replay', data: { label: 'Replay of a real run', recorded_at: '2026-12-08T10:00:00Z', model: 'gemini-3.5-flash-lite' } },
     { event: 'node', data: { name: 'ingest' } }, { event: 'node', data: { name: 'check' } })
   act(() => root.render(<RunPanel view={view} onDecision={vi.fn()} />))
@@ -67,9 +70,23 @@ it('a replay is one muted line and shows no playback times', () => {
 })
 
 it('shows the error of a failed run', () => {
-  const view = events(runReducer(initialRun, { type: 'started' }),
+  const view = events(runReducer(initialRun, { type: 'started', at: 0 }),
     { event: 'node', data: { name: 'ingest' } }, { event: 'error', data: { detail: 'Try again.' } })
   act(() => root.render(<RunPanel view={view} onDecision={vi.fn()} />))
   expect(host.querySelector('[role="alert"]')!.textContent).toBe('Try again.')
   expect(host.textContent).not.toContain('waiting')
+})
+
+it('a run that ends with an outcome and no explanation shows the outcome', () => {
+  const view = events(runReducer(initialRun, { type: 'started', at: 0 }),
+    { event: 'node', data: { name: 'ingest' } }, { event: 'done', data: { outcome: 'x', edits: [] } })
+  act(() => root.render(<RunPanel view={view} onDecision={vi.fn()} />))
+  expect(host.querySelector('.explanation')!.textContent).toBe('x')
+})
+
+it('an explanation, when one streamed, is shown once instead of the outcome', () => {
+  const view = events(runReducer(initialRun, { type: 'started', at: 0 }),
+    { event: 'token', data: { text: 'x. R2 limits the current.' } }, { event: 'done', data: { outcome: 'x.', edits: [] } })
+  act(() => root.render(<RunPanel view={view} onDecision={vi.fn()} />))
+  expect([...host.querySelectorAll('.explanation')].map((p) => p.textContent)).toEqual(['x. R2 limits the current.'])
 })

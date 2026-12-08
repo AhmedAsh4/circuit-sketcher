@@ -19,5 +19,7 @@ export function formatSI(value: number, unit: Unit): string {
     i -= 1
     digits = (value / PREFIXES[i][0]).toPrecision(3)
   }
+  // Past the ends of the range: whole megas above, and zero below a thousandth of a pico.
+  if (digits.includes('e')) digits = i === 0 ? (value / PREFIXES[0][0]).toFixed(0) : (0).toPrecision(3)
   return `${digits} ${PREFIXES[i][1]}${symbol}`
 }

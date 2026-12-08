@@ -6,8 +6,8 @@ import { RunTimeline } from './RunTimeline'
 type Props = { view: RunView; onDecision: (decision: Decision) => void }
 
 export function RunPanel({ view, onDecision }: Props) {
-  const { replay, steps, error, explanation, approval, notice } = view
-  if (!replay && !notice && steps.length === 0 && !error && !approval) return null
+  const { replay, steps, error, outcome, explanation, approval, notice } = view
+  if (!replay && !notice && steps.length === 0 && !error && !approval && !explanation && !outcome) return null
   return (
     <section className="run" aria-label="Agent run">
       {replay && (
@@ -24,7 +24,8 @@ export function RunPanel({ view, onDecision }: Props) {
           proposal={approval.proposal} onDecision={onDecision}
           readOnly={replay !== null || approval.decision !== null} decision={approval.decision} />
       )}
-      {explanation && <p className="explanation">{explanation}</p>}
+      {/* A run can end before explain (a drawing ingest cannot read); then the outcome is all there is. */}
+      {(explanation || outcome) && <p className="explanation">{explanation || outcome}</p>}
     </section>
   )
 }
