@@ -1,6 +1,8 @@
 """Recorded replays: the anonymous endpoint, the recorder's pure parts, and every committed file."""
+import copy
 import json
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,9 +11,12 @@ from circuit_sketcher.api import app as app_module
 from circuit_sketcher.api.replays import REPLAYS_DIR, load_replays
 from circuit_sketcher.api.sse import sse
 from circuit_sketcher.check import check_circuit
+from circuit_sketcher.circuit.edits import EditError
+from circuit_sketcher.circuitjs.xml_export import export_circuitjs
 from circuit_sketcher.circuitjs.xml_import import import_circuitjs
 from circuit_sketcher.graph.graph import FIXED
-from scripts import record_replay
+from scripts import record_replay, rerender_replays
+from tests import layout_metrics
 
 LED_FAULT = "circuitjs/led_no_resistor.xml"
 LABEL = "Replay of a real run"
@@ -193,3 +198,102 @@ def test_every_committed_replay_is_complete_and_clean():
         replay = json.loads(path.read_text(encoding="utf-8"))
         assert replay["gallery_id"] == path.stem
         _check_replay_file(replay)
+
+
+# --- re-rendering the recorded replays ----------------------------------------------------
+
+FROZEN_DIR = Path(__file__).parent / "fixtures" / "replays"
+REPLAY_PATHS = sorted(REPLAYS_DIR.glob("*.json"))
+
+
+def _load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _gallery_xml(replay: dict) -> str:
+    return (record_replay.GALLERY_DIR / f"{replay['gallery_id']}.xml").read_text(encoding="utf-8")
+
+
+def _canvas_updates(replay: dict) -> list[dict]:
+    return [e for e in replay["events"] if e["event"] == "canvas_update"]
+
+
+@pytest.mark.parametrize("path", REPLAY_PATHS, ids=lambda p: p.stem)
+def test_every_canvas_update_is_orderly(path):
+    replay = _load(path)
+    updates = _canvas_updates(replay)
+    assert updates
+    circuits = dict(rerender_replays.canvas_circuits(replay, _gallery_xml(replay)))
+    for index, event in enumerate(replay["events"]):
+        if event["event"] != "canvas_update":
+            continue
+        xml = event["data"]["circuitjs"]
+        assert not layout_metrics.diagonals(xml), f"event {index}: a diagonal wire"
+        assert not layout_metrics.overlapping_parts(xml), f"event {index}: parts overlap"
+        imported = import_circuitjs(xml).circuit
+        # The drawing joins the same pins the approved ops produce, not just whatever it re-imports as.
+        assert layout_metrics.same_nets(imported, circuits[index]), f"event {index}: nets differ from the ops"
+        again = import_circuitjs(export_circuitjs(imported)).circuit
+        assert layout_metrics.same_nets(imported, again), f"event {index}: nets do not round trip"
+
+
+@pytest.mark.parametrize("path", REPLAY_PATHS, ids=lambda p: p.stem)
+def test_rerendering_a_committed_replay_changes_nothing(path):
+    replay = _load(path)
+    assert rerender_replays.rerender(replay, _gallery_xml(replay)) == replay
+
+
+@pytest.mark.parametrize("path", REPLAY_PATHS, ids=lambda p: p.stem)
+def test_only_canvas_update_xml_differs_from_the_recording(path):
+    replay = _load(path)
+    frozen = json.loads((FROZEN_DIR / f"{path.stem}.events.json").read_text(encoding="utf-8"))
+    stripped = [{k: v for k, v in e.items() if not (e["event"] == "canvas_update" and k == "data")}
+                for e in replay["events"]]
+    assert stripped == frozen
+
+
+def test_rerender_replaces_only_the_circuitjs_strings():
+    replay = _load(REPLAYS_DIR / "led_no_resistor.json")
+    stale = copy.deepcopy(replay)
+    for e in _canvas_updates(stale):
+        e["data"]["circuitjs"] = "<cir/>"
+    before = copy.deepcopy(stale)
+    assert rerender_replays.rerender(stale, _gallery_xml(replay)) == replay
+    assert stale == before  # the input is not mutated
+
+
+def test_rerender_raises_when_a_recorded_op_no_longer_applies():
+    replay = _load(REPLAYS_DIR / "led_no_resistor.json")
+    approval = next(e for e in replay["events"] if e["event"] == "approval")
+    approval["data"]["proposal"]["ops"] = [{"op": "remove_component", "component": "R99"}]
+    with pytest.raises(EditError):
+        rerender_replays.rerender(replay, _gallery_xml(replay))
+
+
+def _decided(decision: dict) -> dict:
+    replay = _load(REPLAYS_DIR / "led_no_resistor.json")
+    for e in replay["events"]:
+        if e["event"] == "decision":
+            e["data"] = decision
+    return replay
+
+
+def test_a_rejected_proposal_leaves_the_circuit_as_it_was():
+    replay = _decided({"type": "reject"})
+    [(_, circuit)] = rerender_replays.canvas_circuits(replay, _gallery_xml(replay))
+    assert circuit == import_circuitjs(_gallery_xml(replay)).circuit
+
+
+def test_an_edited_decision_applies_its_own_ops():
+    ops = [{"op": "set_param", "component": "D1", "param": "if_max", "value": 0.03}]
+    replay = _decided({"type": "edit", "ops": ops})
+    [(_, circuit)] = rerender_replays.canvas_circuits(replay, _gallery_xml(replay))
+    assert next(c for c in circuit.components if c.id == "D1").params["if_max"] == 0.03
+    assert all(c.id != "R1" for c in circuit.components)
+
+
+def test_a_canvas_update_with_no_decision_before_it_is_refused():
+    replay = _load(REPLAYS_DIR / "led_no_resistor.json")
+    replay["events"] = [e for e in replay["events"] if e["event"] not in ("approval", "decision")]
+    with pytest.raises(ValueError):
+        list(rerender_replays.canvas_circuits(replay, _gallery_xml(replay)))

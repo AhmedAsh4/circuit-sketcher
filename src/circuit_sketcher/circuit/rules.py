@@ -4,6 +4,7 @@ Components listed in `Circuit.hidden` are never named in SHORT_SOURCE or FLOATIN
 """
 from collections import defaultdict
 
+from .measure import measure
 from .schema import Circuit, Issue
 
 GROUND = "0"
@@ -116,32 +117,21 @@ def _led_no_resistor(c: Circuit) -> list[Issue]:
 
 
 def _rating_issues(c: Circuit, op: dict[str, float] | None) -> list[Issue]:
-    if op is None:
-        return []
-
-    def volts(node: str) -> float | None:
-        return 0.0 if node == GROUND else op.get(f"v({node})")
-
+    by_id = {comp.id: comp for comp in c.components}
     found = []
-    for comp in c.components:
-        rating = comp.rating
-        if comp.kind == "resistor" and rating and rating.power_w:
-            va, vb = volts(comp.pins["a"]), volts(comp.pins["b"])
-            if va is not None and vb is not None:
-                watts = (va - vb) ** 2 / comp.params["r"]
-                if watts > rating.power_w:
-                    found.append(_issue(c, "OVER_RATING_POWER", f"{comp.id} dissipates {watts:.3g} W but is rated for {rating.power_w:.3g} W.",
-                                        (comp.id,), sorted(comp.pins.values())))
-        elif comp.kind == "led":
-            amps = op.get(f"@d_{comp.id.lower()}[id]")
-            if amps is not None and abs(amps) > comp.params["if_max"]:
-                found.append(_issue(c, "OVER_RATING_CURRENT", f"{comp.id} carries {abs(amps):.3g} A but its maximum is {comp.params['if_max']:.3g} A.",
-                                    (comp.id,), sorted(comp.pins.values())))
-        elif comp.kind == "capacitor" and rating and rating.voltage_v:
-            va, vb = volts(comp.pins["a"]), volts(comp.pins["b"])
-            if va is not None and vb is not None and abs(va - vb) > rating.voltage_v:
-                found.append(_issue(c, "OVER_RATING_VOLTAGE", f"{comp.id} sees {abs(va - vb):.3g} V but is rated for {rating.voltage_v:.3g} V.",
-                                    (comp.id,), sorted(comp.pins.values())))
+    for m in measure(c, op):
+        if m.limit is None or m.value <= m.limit:
+            continue
+        pins = sorted(by_id[m.component].pins.values())
+        if m.quantity == "power":
+            found.append(_issue(c, "OVER_RATING_POWER", f"{m.component} dissipates {m.value:.3g} W but is rated for {m.limit:.3g} W.",
+                                (m.component,), pins))
+        elif by_id[m.component].kind == "led":
+            found.append(_issue(c, "OVER_RATING_CURRENT", f"{m.component} carries {m.value:.3g} A but its maximum is {m.limit:.3g} A.",
+                                (m.component,), pins))
+        else:
+            found.append(_issue(c, "OVER_RATING_VOLTAGE", f"{m.component} sees {m.value:.3g} V but is rated for {m.limit:.3g} V.",
+                                (m.component,), pins))
     return found
 
 

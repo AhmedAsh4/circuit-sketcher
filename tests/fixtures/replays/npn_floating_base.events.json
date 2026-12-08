@@ -1,0 +1,397 @@
+[
+  {
+    "t_ms": 0,
+    "event": "node",
+    "data": {
+      "name": "ingest"
+    }
+  },
+  {
+    "t_ms": 0,
+    "event": "node",
+    "data": {
+      "name": "snapshot_user_edits"
+    }
+  },
+  {
+    "t_ms": 0,
+    "event": "issues",
+    "data": {
+      "issues": [
+        {
+          "code": "FLOATING_NODE",
+          "severity": "error",
+          "components": [
+            "Q1"
+          ],
+          "nodes": [
+            "n6"
+          ],
+          "message": "Pin b of Q1 is not connected to anything.",
+          "coords": [
+            [
+              336,
+              240
+            ]
+          ]
+        },
+        {
+          "code": "FLOATING_NODE",
+          "severity": "error",
+          "components": [
+            "R1"
+          ],
+          "nodes": [
+            "n5"
+          ],
+          "message": "Pin b of R1 is not connected to anything.",
+          "coords": [
+            [
+              256,
+              240
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 0,
+    "event": "node",
+    "data": {
+      "name": "check"
+    }
+  },
+  {
+    "t_ms": 22765,
+    "event": "node",
+    "data": {
+      "name": "quickfix"
+    }
+  },
+  {
+    "t_ms": 22765,
+    "event": "approval",
+    "data": {
+      "proposal": {
+        "ops": [
+          {
+            "op": "add_component",
+            "component": {
+              "id": "R3",
+              "kind": "resistor",
+              "pins": {
+                "a": "n5",
+                "b": "n6"
+              },
+              "params": {
+                "r": 10000.0
+              },
+              "tolerance": null,
+              "rating": null
+            }
+          }
+        ],
+        "reason": "Connect resistor R3 between node n5 and node n6 to fix the floating nodes on R1 and Q1."
+      },
+      "issues": [
+        {
+          "code": "FLOATING_NODE",
+          "severity": "error",
+          "components": [
+            "Q1"
+          ],
+          "nodes": [
+            "n6"
+          ],
+          "message": "Pin b of Q1 is not connected to anything.",
+          "coords": [
+            [
+              336,
+              240
+            ]
+          ]
+        },
+        {
+          "code": "FLOATING_NODE",
+          "severity": "error",
+          "components": [
+            "R1"
+          ],
+          "nodes": [
+            "n5"
+          ],
+          "message": "Pin b of R1 is not connected to anything.",
+          "coords": [
+            [
+              256,
+              240
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 22765,
+    "event": "decision",
+    "data": {
+      "type": "approve"
+    }
+  },
+  {
+    "t_ms": 22765,
+    "event": "node",
+    "data": {
+      "name": "approve"
+    }
+  },
+  {
+    "t_ms": 22765,
+    "event": "canvas_update"
+  },
+  {
+    "t_ms": 22765,
+    "event": "node",
+    "data": {
+      "name": "apply_edits"
+    }
+  },
+  {
+    "t_ms": 22968,
+    "event": "issues",
+    "data": {
+      "issues": []
+    }
+  },
+  {
+    "t_ms": 22968,
+    "event": "node",
+    "data": {
+      "name": "verify"
+    }
+  },
+  {
+    "t_ms": 30609,
+    "event": "token",
+    "data": {
+      "text": "Fixed and checked by simulation. We added resistor R3 to bridge a gap so that transistor Q1 and resistor R1 were no longer left floating with unconnected pins. This stopped the floating node errors by giving the electricity a complete path to flow through."
+    }
+  },
+  {
+    "t_ms": 30609,
+    "event": "node",
+    "data": {
+      "name": "explain"
+    }
+  },
+  {
+    "t_ms": 30609,
+    "event": "done",
+    "data": {
+      "outcome": "Fixed and checked by simulation.",
+      "edits": [
+        {
+          "id": "52b80b0f18ca42cc85d37ed4c3bb49f8",
+          "ops": [],
+          "author": "user",
+          "reason": "",
+          "sim_id": null,
+          "accepted": true,
+          "ts": 1796760260.7016735,
+          "circuit": {
+            "schema_version": 1,
+            "title": "",
+            "components": [
+              {
+                "id": "V1",
+                "kind": "vsource",
+                "pins": {
+                  "n": "0",
+                  "p": "n1"
+                },
+                "params": {
+                  "dc": 5.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "V2",
+                "kind": "vsource",
+                "pins": {
+                  "n": "0",
+                  "p": "n4"
+                },
+                "params": {
+                  "dc": 5.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "R1",
+                "kind": "resistor",
+                "pins": {
+                  "a": "n4",
+                  "b": "n5"
+                },
+                "params": {
+                  "r": 1000.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "R2",
+                "kind": "resistor",
+                "pins": {
+                  "a": "n1",
+                  "b": "n2"
+                },
+                "params": {
+                  "r": 330.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "D1",
+                "kind": "led",
+                "pins": {
+                  "a": "n2",
+                  "k": "n3"
+                },
+                "params": {
+                  "vf": 2.0,
+                  "if_max": 0.02,
+                  "color": "red"
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "Q1",
+                "kind": "npn",
+                "pins": {
+                  "b": "n6",
+                  "c": "n3",
+                  "e": "0"
+                },
+                "params": {
+                  "beta": 100.0
+                },
+                "tolerance": null,
+                "rating": null
+              }
+            ],
+            "layout": {
+              "V1": {
+                "x1": 96,
+                "y1": 320,
+                "x2": 96,
+                "y2": 96
+              },
+              "V2": {
+                "x1": 160,
+                "y1": 320,
+                "x2": 160,
+                "y2": 240
+              },
+              "R1": {
+                "x1": 224,
+                "y1": 240,
+                "x2": 288,
+                "y2": 240
+              },
+              "R2": {
+                "x1": 352,
+                "y1": 96,
+                "x2": 352,
+                "y2": 160
+              },
+              "D1": {
+                "x1": 352,
+                "y1": 160,
+                "x2": 352,
+                "y2": 224
+              },
+              "Q1": {
+                "x1": 320,
+                "y1": 240,
+                "x2": 352,
+                "y2": 240
+              }
+            },
+            "drawing": {
+              "wires": [
+                {
+                  "x1": 160,
+                  "y1": 240,
+                  "x2": 224,
+                  "y2": 240
+                },
+                {
+                  "x1": 96,
+                  "y1": 96,
+                  "x2": 352,
+                  "y2": 96
+                }
+              ],
+              "grounds": [
+                {
+                  "x1": 96,
+                  "y1": 320,
+                  "x2": 96,
+                  "y2": 352
+                },
+                {
+                  "x1": 160,
+                  "y1": 320,
+                  "x2": 160,
+                  "y2": 352
+                },
+                {
+                  "x1": 352,
+                  "y1": 256,
+                  "x2": 352,
+                  "y2": 288
+                }
+              ]
+            },
+            "unsupported": [],
+            "hidden": [],
+            "spec": null
+          }
+        },
+        {
+          "id": "6d46a8d10b344926921352915df644e1",
+          "ops": [
+            {
+              "op": "add_component",
+              "component": {
+                "id": "R3",
+                "kind": "resistor",
+                "pins": {
+                  "a": "n5",
+                  "b": "n6"
+                },
+                "params": {
+                  "r": 10000.0
+                },
+                "tolerance": null,
+                "rating": null
+              }
+            }
+          ],
+          "author": "quickfix",
+          "reason": "Connect resistor R3 between node n5 and node n6 to fix the floating nodes on R1 and Q1.",
+          "sim_id": "bb376b91e6ae4379b976559b7ffb62bb",
+          "accepted": true,
+          "ts": 1796760283.6665664,
+          "circuit": null
+        }
+      ]
+    }
+  }
+]

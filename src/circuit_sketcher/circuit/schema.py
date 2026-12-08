@@ -218,11 +218,19 @@ class Issue(_Model):
     coords: tuple[tuple[int, int], ...] = ()
 
 
+class Drawing(_Model):
+    """Wire and ground boxes as imported, in document order. Layout code reads them; the model never does."""
+
+    wires: tuple[Box, ...] = ()
+    grounds: tuple[Box, ...] = ()
+
+
 class Circuit(_Model):
     schema_version: Literal[1]
     title: str = ""
     components: tuple[Component, ...]
     layout: dict[str, Box] = Field(default_factory=dict)
+    drawing: Drawing = Field(default_factory=Drawing)
     unsupported: tuple[str, ...] = ()
     # Components the drawing does not show, such as an imported op-amp's supply sources.
     hidden: tuple[str, ...] = ()

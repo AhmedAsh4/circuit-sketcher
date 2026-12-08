@@ -119,6 +119,7 @@ Rules
 - Nets are implicit: each pin names a node. Node `"0"` is ground.
 - IDs match `^[A-Z]{1,3}[0-9]{1,3}$`; node names match `^[a-z0-9_]{1,24}$`. Everything else is rejected, which makes SPICE injection impossible by construction.
 - `layout` is optional. It is present when the circuit came from CircuitJS and is used for round trips and highlight coordinates.
+- `drawing` holds the wire and ground boxes kept from the import, so an export reproduces the drawn wires. Like `layout`, it is never shown to the model.
 
 Example (LED driver with a spec):
 
@@ -352,6 +353,7 @@ Demo live at the end of week 3. Evals from week 1. Each week ends with its exit 
 | 1 | Circuit schema, units, rules, netlist builder, sim-worker, fault generator, LangSmith `rule-faults` (50) with code evaluators. Spikes: self-hosted CircuitJS API, CGHD photo gate, free-plan feature check. | `pytest` green; 50 faulty circuits detected by rules with exact labels; sim-worker runs an RC filter from JSON; photo gate number recorded |
 | 2 | CircuitJS export and import, round-trip tests on CircuitJS example circuits, `/check`, highlight snapshot UI, public check-only deploy on the VM as native services (Q9) | Round trip passes on all supported example circuits; drawing an LED without a resistor shows a marker within 1 s, locally and on the public URL |
 | 3 | Arm 1 with middleware and approval interrupt, StateGraph and reducers, Postgres checkpointer, streaming, replays, Postgres and backups added to the week-2 deploy | Public URL: anonymous draw, check and replay work; E1 arm 1 baseline on `rule-faults` |
+| 3b | Fix layout (kept wires, neighbour placement, orthogonal routes), 5 harder gallery circuits with replays, bench UI (Blueprint whiteprint), proof of each fix | A fixed gallery circuit has no diagonal wire and its new part sits beside its neighbours; the proof shows ngspice values before and after |
 | 4 | OAuth, authorization, quotas, spend caps, kill switch, live runs, undo and fork, Store, thread lock, MCP server | Signed-in user fixes own circuit live; undo works; second request during a run gets 409 |
 | 5 | Arm 2 deepagents, `simulate` tool with offloading, AGENTS.md, skills, analyst subagent, `spec-tasks` (60) | Arm 2 scored on both datasets; E3 run |
 | 6 | Arm 3 supervisor, Send fan-out, Verifier with Monte Carlo; full E1; router follows the winner | Published E1 table; router config committed |
@@ -388,7 +390,7 @@ After v1.0 (not scheduled by week):
 | Risk | Mitigation |
 |---|---|
 | CircuitJS import edge cases eat the schedule | Supported-part list, `unsupported` banner, round-trip tests on the example corpus from day 1 |
-| Auto-layout of agent-added parts looks bad in CircuitJS | Correct first, pretty later: new parts placed beside connected parts with wires to existing node points |
+| Auto-layout of agent-added parts looks bad in CircuitJS | Kept wires plus neighbour placement and orthogonal routes (plan 3b); round-trip nets test on every export |
 | Free quota drained | No model calls for anonymous users, per-user and global caps, kill switch |
 | Trace budget drained by experiments | Dev split of 30, untraced `/check`, full runs only at milestones |
 | Narrow audience | The CV story is the agent engineering and benchmark, not circuits |

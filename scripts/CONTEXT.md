@@ -11,6 +11,7 @@ One job: produce the generated inputs other folders depend on. Run from the repo
 | `export_cjs_examples.py` | `build/cjs-examples/` (git-ignored) | the `corpus` test |
 | `build_gallery.py` | `web/src/gallery/*.xml` | the web gallery |
 | `record_replay.py` | `replays/<gallery_id>.json` from a real run (model keys and the sim worker needed) | `GET /api/replays/{id}`, `test_replays.py` |
+| `rerender_replays.py` | the `canvas_update` XML in `replays/*.json`, recomputed offline from the recorded approved ops (no model, no sim) | `test_replays.py` |
 
 ## Rules
 - No upstream CircuitJS source or example circuit is committed. The build and the example export stay in git-ignored folders.

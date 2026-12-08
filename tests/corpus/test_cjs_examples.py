@@ -7,6 +7,7 @@ import pytest
 from circuit_sketcher.circuit.match import netlist_match
 from circuit_sketcher.circuitjs.xml_export import export_circuitjs
 from circuit_sketcher.circuitjs.xml_import import CircuitJSImportError, import_circuitjs
+from tests.layout_metrics import diagonals
 
 pytestmark = pytest.mark.corpus
 
@@ -35,8 +36,12 @@ def test_every_example_imports_and_round_trips():
             continue
         supported += 1
         try:
-            if not netlist_match(import_circuitjs(export_circuitjs(first)).circuit, first):
+            out = export_circuitjs(first)
+            if not netlist_match(import_circuitjs(out).circuit, first):
                 failures.append(f"{path.stem}: round trip does not match")
+            drawn = set(diagonals(path.read_text(encoding="utf-8")))
+            if any(w not in drawn for w in diagonals(out)):
+                failures.append(f"{path.stem}: a routed wire fell back to a diagonal")
         except ValueError as err:
             failures.append(f"{path.stem}: round trip: {err}")
     print(f"\ncorpus: {len(files)} examples, {supported} fully supported, {over_cap} over a size cap")

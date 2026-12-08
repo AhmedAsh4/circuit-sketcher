@@ -59,7 +59,8 @@ def build_quickfix(model: BaseChatModel, fallback: BaseChatModel | None):
 
 
 def quickfix_prompt(c: Circuit, issues: list[Issue], failure: str | None) -> str:
-    circuit = c.model_copy(update={"title": c.title[:TITLE_MAX]}).model_dump(mode="json")
+    # Geometry stays out of the prompt: placement and routing are code, not the model's job.
+    circuit = c.model_copy(update={"title": c.title[:TITLE_MAX]}).model_dump(mode="json", exclude={"layout", "drawing"})
     payload = {"circuit": circuit, "issues": [i.model_dump(mode="json") for i in issues]}
     parts = [DATA_WARNING, "```json\n" + json.dumps(payload, indent=1) + "\n```"]
     if failure is not None:

@@ -1,4 +1,39 @@
 // The CircuitJS iframe API, as far as Circuit Sketcher uses it (see docs/spikes/circuitjs-api.md).
+import plexSans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url'
+import plexSans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url'
+import { CJS_COLORS } from './tokens'
+
+// An empty `cct` start circuit stops CircuitJS loading its default example after ours.
+export function circuitjsUrl(entry: string): string {
+  const params = new URLSearchParams({ cct: '', whiteBackground: 'true', hideSidebar: 'true', ...CJS_COLORS })
+  return `/circuitjs/${entry}?${params}`
+}
+
+// Transient simulation-state attributes CircuitJS writes in dumpXmlState as the sim runs.
+// They drift every timestep with no user edit, so edit detection ignores them (switch `p` stays).
+const SIM_STATE_ATTR = /\s(?:vd|vBE|vBC|i|ip|ci|c0|c1|c2|o|v|va|st|sp|soc|dt)="[^"]*"/g
+
+export function stripSimState(xml: string): string {
+  return xml.replace(SIM_STATE_ATTR, '')
+}
+
+const SKIN_HREF = '/circuitjs-skin.css'
+
+// The iframe is its own document, so the page's fonts and styles do not reach it. One link to
+// the skin (fonts, colours and borders only) and the Plex Sans faces its menus use.
+export function skinCircuitJS(iframe: HTMLIFrameElement): void {
+  const doc = iframe.contentDocument
+  if (!doc || doc.head.querySelector(`link[href="${SKIN_HREF}"]`)) return
+  const fonts = doc.createElement('style')
+  fonts.textContent = [[400, plexSans400], [500, plexSans500]]
+    .map(([w, url]) => `@font-face { font-family: "IBM Plex Sans"; font-weight: ${w}; font-display: swap; src: url("${url}") format("woff2"); }`)
+    .join('\n')
+  const link = doc.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = SKIN_HREF
+  doc.head.append(fonts, link)
+}
+
 export type Sim = {
   exportCircuit(): string
   importCircuit(text: string): Promise<void>

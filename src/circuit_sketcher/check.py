@@ -1,8 +1,9 @@
 """One check of a drawn circuit: import, static rules, then a bounded operating-point sim."""
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
+from .circuit.measure import Measurement, measure
 from .circuit.netlist import Op, UnsupportedInSim
 from .circuit.rules import check_rules
 from .circuit.schema import Circuit, Issue
@@ -21,6 +22,7 @@ class CheckResult:
     issues: list[Issue]
     sim_ok: bool
     sim_error: str | None
+    measurements: list[Measurement] = field(default_factory=list)
 
 
 def _default_sim(c: Circuit) -> SimResult:
@@ -67,4 +69,4 @@ def check_circuit(c: Circuit, unsupported_nodes: frozenset[str] = frozenset(),
     if result is None:
         return CheckResult(c, issues, False, error)
     issues += [i for i in rules(result.op) if i not in issues]
-    return CheckResult(c, issues, True, None)
+    return CheckResult(c, issues, True, None, measure(c, result.op))

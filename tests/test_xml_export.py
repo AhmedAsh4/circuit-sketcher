@@ -29,10 +29,11 @@ def test_layout_kept(fixture_text):
     assert boxes(round_trip(first)) == boxes(first)
 
 
-def test_merging_layout_rejected(led_circuit):
+def test_layout_that_merges_nodes_is_re_placed(led_circuit):
+    # Plan 3b Task 3: parts whose posts put two nodes on one point are placed again instead of raising.
     shared = {cid: Box(x1=0, y1=0, x2=0, y2=64 + 64 * k) for k, cid in enumerate(c.id for c in led_circuit.components)}
-    with pytest.raises(ValueError):
-        export_circuitjs(led_circuit.model_copy(update={"layout": shared}))
+    c = led_circuit.model_copy(update={"layout": shared})
+    assert netlist_match(round_trip(c), c)
 
 
 def test_header_and_root(led_circuit):

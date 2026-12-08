@@ -1,8 +1,13 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from circuit_sketcher.circuit.match import netlist_match
 from circuit_sketcher.circuit.rules import check_rules
+from circuit_sketcher.circuit.schema import Box, Circuit, Drawing
 from circuit_sketcher.circuitjs.xml_import import MAX_BYTES, CircuitJSImportError, import_circuitjs
+from tests.layout_metrics import ground_boxes, wire_boxes
 
 
 def cjs(fixture_text, name):
@@ -142,3 +147,41 @@ def test_bjt_maps_type_and_beta():
     assert (q1.kind, q1.params, q2.kind, q2.params) == ("npn", {"beta": 150.0}, "pnp", {"beta": 80.0})
     # Q1 is r0 unmirrored: b at (400,400), c at (432,384), e at (432,416); all separate nodes.
     assert len({q1.pins["b"], q1.pins["c"], q1.pins["e"]}) == 3
+
+
+# Drawn wires and grounds are kept on the circuit so later layout code can reuse the boxes.
+_FIXTURE_DIRS = (Path(__file__).parent / "fixtures" / "circuitjs", Path(__file__).parents[1] / "web" / "src" / "gallery")
+_XML_FILES = sorted(p for d in _FIXTURE_DIRS for p in d.glob("*.xml"))
+
+
+@pytest.mark.parametrize("path", _XML_FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_wires_and_grounds_are_kept_in_document_order(path):
+    xml = path.read_text(encoding="utf-8")
+    drawing = import_circuitjs(xml).circuit.drawing
+    assert drawing.wires == tuple(wire_boxes(xml))
+    assert drawing.grounds == tuple(ground_boxes(xml))
+    assert len(drawing.wires) == len(re.findall(r"<w\s", xml))
+    assert len(drawing.grounds) == len(re.findall(r"<g\s", xml))
+
+
+def test_fixtures_were_found():
+    assert len(_XML_FILES) >= 12
+
+
+def test_led_ok_drawing_boxes(fixture_text):
+    d = import_circuitjs(cjs(fixture_text, "led_ok")).circuit.drawing
+    assert d.wires == (Box(x1=96, y1=224, x2=224, y2=224),)
+    assert d.grounds == (Box(x1=96, y1=224, x2=96, y2=256),)
+
+
+def test_drawing_survives_a_dump_and_validate(fixture_text):
+    c = import_circuitjs(cjs(fixture_text, "led_ok")).circuit
+    assert c.drawing.wires
+    assert Circuit.model_validate(c.model_dump()) == c
+    assert Circuit.model_validate(c.model_dump(mode="json")).drawing == c.drawing
+
+
+def test_a_circuit_json_without_drawing_still_validates(led_circuit):
+    d = led_circuit.model_dump()
+    d.pop("drawing", None)
+    assert Circuit.model_validate(d).drawing == Drawing()

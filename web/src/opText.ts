@@ -56,6 +56,38 @@ export function describeOp(op: EditOp): string {
   }
 }
 
+// One op as the cells of a register row: what changes, on which part, and how. The value is separate.
+export type OpRow = { change: string; part: string; detail: string }
+
+export function describeParts(op: EditOp): OpRow {
+  switch (op.op) {
+    case 'add_component': {
+      const { id, kind, pins } = op.component
+      return { change: 'Add', part: id, detail: `${KIND_WORDS[kind] ?? kind} ${pinsText(pins)}` }
+    }
+    case 'remove_component':
+      return { change: 'Remove', part: op.component, detail: '' }
+    case 'set_param':
+      return { change: 'Set', part: op.component, detail: PARAM_WORDS[op.param] ?? op.param }
+    case 'reconnect_pin':
+      return { change: 'Move', part: op.component, detail: `pin ${op.pin} to node ${op.node}` }
+  }
+}
+
+// The value an op carries, in words with its unit, or null when it carries none.
+export function opValueText(op: EditOp): string | null {
+  if (op.op === 'add_component') {
+    const main = MAIN_PARAM[op.component.kind]
+    return main !== undefined && op.component.params[main] !== undefined ? valueText(main, op.component.params[main]) : null
+  }
+  return op.op === 'set_param' ? valueText(op.param, op.value) : null
+}
+
+// The parts an approved list of ops touches, in first-seen order.
+export function touchedParts(ops: EditOp[]): string[] {
+  return [...new Set(ops.map((op) => (op.op === 'add_component' ? op.component.id : op.component)))]
+}
+
 export type NumberField = { label: string; unit: string; value: number; positive: boolean }
 
 // The number field for an op, or null when the op has no plain number to change.

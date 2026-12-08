@@ -1,0 +1,297 @@
+[
+  {
+    "t_ms": 15,
+    "event": "node",
+    "data": {
+      "name": "ingest"
+    }
+  },
+  {
+    "t_ms": 15,
+    "event": "node",
+    "data": {
+      "name": "snapshot_user_edits"
+    }
+  },
+  {
+    "t_ms": 15,
+    "event": "issues",
+    "data": {
+      "issues": [
+        {
+          "code": "OPAMP_INPUT_FLOATING",
+          "severity": "error",
+          "components": [
+            "U1"
+          ],
+          "nodes": [
+            "n1"
+          ],
+          "message": "The inverting input of U1 is not connected to anything.",
+          "coords": [
+            [
+              288,
+              192
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 15,
+    "event": "node",
+    "data": {
+      "name": "check"
+    }
+  },
+  {
+    "t_ms": 9140,
+    "event": "node",
+    "data": {
+      "name": "quickfix"
+    }
+  },
+  {
+    "t_ms": 9140,
+    "event": "approval",
+    "data": {
+      "proposal": {
+        "ops": [
+          {
+            "op": "add_component",
+            "component": {
+              "id": "R2",
+              "kind": "resistor",
+              "pins": {
+                "b": "n1",
+                "a": "n2"
+              },
+              "params": {
+                "r": 10000.0
+              },
+              "tolerance": null,
+              "rating": null
+            }
+          }
+        ],
+        "reason": "Add feedback resistor R2 between the output and inverting input of U1 to fix the floating input error."
+      },
+      "issues": [
+        {
+          "code": "OPAMP_INPUT_FLOATING",
+          "severity": "error",
+          "components": [
+            "U1"
+          ],
+          "nodes": [
+            "n1"
+          ],
+          "message": "The inverting input of U1 is not connected to anything.",
+          "coords": [
+            [
+              288,
+              192
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 9140,
+    "event": "decision",
+    "data": {
+      "type": "approve"
+    }
+  },
+  {
+    "t_ms": 9140,
+    "event": "node",
+    "data": {
+      "name": "approve"
+    }
+  },
+  {
+    "t_ms": 9140,
+    "event": "canvas_update"
+  },
+  {
+    "t_ms": 9140,
+    "event": "node",
+    "data": {
+      "name": "apply_edits"
+    }
+  },
+  {
+    "t_ms": 9312,
+    "event": "issues",
+    "data": {
+      "issues": []
+    }
+  },
+  {
+    "t_ms": 9312,
+    "event": "node",
+    "data": {
+      "name": "verify"
+    }
+  },
+  {
+    "t_ms": 10015,
+    "event": "token",
+    "data": {
+      "text": "Fixed and checked by simulation. We added resistor R2 between the output and the inverting input of U1 because that input was floating, meaning it was not connected to anything. This connection gives U1 the feedback it needs to work properly."
+    }
+  },
+  {
+    "t_ms": 10015,
+    "event": "node",
+    "data": {
+      "name": "explain"
+    }
+  },
+  {
+    "t_ms": 10015,
+    "event": "done",
+    "data": {
+      "outcome": "Fixed and checked by simulation.",
+      "edits": [
+        {
+          "id": "cdb0e8a95237488ba53e47a96f901fdc",
+          "ops": [],
+          "author": "user",
+          "reason": "",
+          "sim_id": null,
+          "accepted": true,
+          "ts": 1796727977.3392732,
+          "circuit": {
+            "schema_version": 1,
+            "title": "",
+            "components": [
+              {
+                "id": "V1",
+                "kind": "vsource",
+                "pins": {
+                  "n": "0",
+                  "p": "n3"
+                },
+                "params": {
+                  "dc": 0.1
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "V2",
+                "kind": "vsource",
+                "pins": {
+                  "p": "vp_u1",
+                  "n": "0"
+                },
+                "params": {
+                  "dc": 12.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "V3",
+                "kind": "vsource",
+                "pins": {
+                  "p": "0",
+                  "n": "vn_u1"
+                },
+                "params": {
+                  "dc": 12.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "U1",
+                "kind": "opamp",
+                "pins": {
+                  "inp": "n3",
+                  "inn": "n1",
+                  "out": "n2",
+                  "vcc": "vp_u1",
+                  "vee": "vn_u1"
+                },
+                "params": {},
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "R1",
+                "kind": "resistor",
+                "pins": {
+                  "a": "n2",
+                  "b": "0"
+                },
+                "params": {
+                  "r": 10000.0
+                },
+                "tolerance": null,
+                "rating": null
+              }
+            ],
+            "layout": {
+              "V1": {
+                "x1": 160,
+                "y1": 272,
+                "x2": 160,
+                "y2": 208
+              },
+              "U1": {
+                "x1": 256,
+                "y1": 192,
+                "x2": 320,
+                "y2": 192
+              },
+              "R1": {
+                "x1": 352,
+                "y1": 192,
+                "x2": 352,
+                "y2": 272
+              }
+            },
+            "unsupported": [],
+            "hidden": [
+              "V2",
+              "V3"
+            ],
+            "spec": null
+          }
+        },
+        {
+          "id": "805752f4f2034f8da64ea4084a027813",
+          "ops": [
+            {
+              "op": "add_component",
+              "component": {
+                "id": "R2",
+                "kind": "resistor",
+                "pins": {
+                  "b": "n1",
+                  "a": "n2"
+                },
+                "params": {
+                  "r": 10000.0
+                },
+                "tolerance": null,
+                "rating": null
+              }
+            }
+          ],
+          "author": "quickfix",
+          "reason": "Add feedback resistor R2 between the output and inverting input of U1 to fix the floating input error.",
+          "sim_id": "6f971bac103b4f018fd15dfda1b64e47",
+          "accepted": true,
+          "ts": 1796727986.6471176,
+          "circuit": null
+        }
+      ]
+    }
+  }
+]
