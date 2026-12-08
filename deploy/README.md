@@ -22,16 +22,7 @@ Code reaches the VM with `git archive` over SSH. Nothing is pushed to GitHub.
 
    Append to this file, never replace it after the bootstrap: the bootstrap adds `DATABASE_URL`
    once. The bootstrap also sets its owner and mode (`root:circuit`, 0640).
-6. Backups (Plan 3 Task 10, owner steps 1 and 2):
-   1. In OCI, create the bucket `circuit-sketcher-backups` with a lifecycle rule that deletes
-      objects after 14 days, and a write-only pre-authenticated request (object write) on the bucket.
-   2. On the VM, create `/etc/circuit-sketcher/backup.env` with mode 0600, owner root:
-
-      ```
-      BACKUP_PAR_URL=<the bucket PAR URL, ending in /o/>
-      ```
-
-      The URL is a secret: do not paste it into chat, tickets or shell history.
+6. Backups need no setup: they go to the VM's own disk (see Backup and restore drill below).
 7. Model and tracing keys (owner step 3). Append to `/etc/circuit-sketcher/env`:
 
    ```
@@ -55,7 +46,6 @@ Code reaches the VM with `git archive` over SSH. Nothing is pushed to GitHub.
 | | `GEMINI_API_KEY`, `GROQ_API_KEY`, `LANGSMITH_API_KEY`, `LANGSMITH_TRACING`, `QUICKFIX_MODEL`, `FALLBACK_MODEL` | owner |
 | | `LIVE_RUNS` | nobody until Plan 4 |
 | `/etc/circuit-sketcher/caddy.env` (0644, root) | `SITE_HOST`, copied from `env` | `bootstrap.sh` |
-| `/etc/circuit-sketcher/backup.env` (0600, root) | `BACKUP_PAR_URL` | owner |
 
 ## Bootstrap (once; safe to repeat)
 
@@ -101,14 +91,11 @@ check runs without the sim until the next deploy.
 
 `circuit-sketcher-backup.timer` runs `circuit-sketcher-backup.service` every night at 03:30 UTC
 (`Persistent=true`, so a missed run happens at the next boot). The script dumps the `circuit`
-database (`pg_dump -Fc | gzip`) to a temporary file and only then uploads it with
-`curl --fail -T` to `BACKUP_PAR_URL`, as `circuit-<UTC timestamp>.dump.gz`. A failed dump uploads
-nothing. The URL is never logged. The bucket's lifecycle rule keeps 14 days. The service runs as
-the `postgres` user; systemd reads `backup.env` as root before dropping to it.
-
-The timer is enabled by every deploy, before `backup.env` may exist. Until it does, the run logs
-`BACKUP_PAR_URL not set ... skipping backup` and exits 0, so no backup is taken and the unit does
-not show as failed. After owner step 6, run it by hand once and check for `backup ok`.
+database (`pg_dump -Fc | gzip`) into `/var/lib/circuit-sketcher-backups/` (mode 0700, owner
+`postgres`, created by systemd) as `circuit-<UTC timestamp>.dump.gz`, writing a `.partial` file
+first so a failed dump leaves nothing behind, and deletes dumps older than 14 days. The service
+runs as the `postgres` user. Backups share the VM's disk: they cover a bad deploy or a dropped
+table, not a lost VM (ruling 2026-12-08: no paid Object Storage).
 
 Run it by hand, and read the result:
 
@@ -116,11 +103,11 @@ Run it by hand, and read the result:
 ssh cs-vm 'sudo systemctl start circuit-sketcher-backup.service; sudo journalctl -u circuit-sketcher-backup.service -n 5 --no-pager'
 ```
 
-Drill: download the object from the bucket in the OCI console to the VM, then restore it into a
-scratch database and compare its checkpoint row counts with the live database:
+Drill: restore the newest dump into a scratch database and compare its checkpoint row counts
+with the live database:
 
 ```
-sudo /usr/local/lib/circuit-sketcher/restore.sh circuit-<timestamp>.dump.gz circuit_restore
+sudo /usr/local/lib/circuit-sketcher/restore.sh "$(sudo ls -1d /var/lib/circuit-sketcher-backups/circuit-*.dump.gz | tail -n1)" circuit_restore
 for t in checkpoints checkpoint_blobs checkpoint_writes; do echo "$t live: $(sudo runuser -u postgres -- psql -X -q -t -A -d circuit -c "SELECT count(*) FROM $t")"; done
 sudo runuser -u postgres -- dropdb circuit_restore
 ```
