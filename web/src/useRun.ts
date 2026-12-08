@@ -36,12 +36,12 @@ export function useRun(sim: Sim | null) {
       for await (const event of source(mine.signal)) {
         if (mine.signal.aborted) return
         if (event.event === 'canvas_update') await sim.importCircuit(event.data.circuitjs)
-        dispatch({ type: 'event', event })
+        dispatch({ type: 'event', event, at: performance.now() })
       }
-      if (!mine.signal.aborted) dispatch({ type: 'ended' })
+      if (!mine.signal.aborted) dispatch({ type: 'ended', at: performance.now() })
     } catch (err) {
       if (mine.signal.aborted || onFail?.(err)) return
-      dispatch({ type: 'failed', message: err instanceof Error ? err.message : String(err) })
+      dispatch({ type: 'failed', message: err instanceof Error ? err.message : String(err), at: performance.now() })
     }
   }, [sim, cancel])
 

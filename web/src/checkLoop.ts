@@ -9,10 +9,20 @@ export type Issue = {
   coords: [number, number][]
 }
 
+// A value ngspice returned for one part; LED current and capacitor voltage are magnitudes.
+export type Measurement = {
+  component: string
+  quantity: 'current' | 'power' | 'voltage'
+  value: number
+  unit: 'A' | 'W' | 'V'
+  limit: number | null
+}
+
 export type CheckResponse = {
   circuit: { components: unknown[] }
   issues: Issue[]
   sim: { ok: boolean; error: string | null }
+  measurements: Measurement[] // empty when the simulator did not run
 }
 
 export type CheckLoopOptions = {

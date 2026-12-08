@@ -35,9 +35,6 @@ button:disabled { color: var(--color-muted); border-color: var(--color-rule-2); 
 .fix { width: 100%; margin-bottom: var(--space-sm); color: var(--color-accent-ink); background: var(--color-ink); border-color: var(--color-ink); }
 .fix:hover { background: var(--color-ink-2); }
 .run { margin-bottom: var(--space-md); padding-bottom: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
-.badge { margin: 0 0 var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
-.runlog { padding-left: var(--space-md); margin: var(--space-xs) 0; }
-.runlog li.error { color: var(--color-pencil); }
 .explanation { white-space: pre-wrap; }
 .approval { border: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) var(--space-sm); margin: var(--space-xs) 0; }
 .approval h2 { font-size: var(--text-md); margin: 0 0 var(--space-xs); }
@@ -45,3 +42,44 @@ button:disabled { color: var(--color-muted); border-color: var(--color-rule-2); 
 .approval .value { display: block; font-size: var(--text-sm); margin-top: var(--space-2xs); }
 .approval .value input { margin-left: var(--space-xs); width: 8rem; font-family: var(--font-outlier); }
 .approval .buttons { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+/* Run: the graph's fixed steps as a register, one keylined row each. */
+.replay-line { margin: 0 0 var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.timeline ol { list-style: none; margin: 0; padding: 0; border-top: var(--rule-hair) solid var(--color-rule-2); }
+.timeline-round { margin: var(--space-sm) 0 var(--space-2xs); font-size: var(--text-sm); font-weight: 500; }
+.step { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-xs); min-height: 32px; padding: var(--space-2xs) var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.step-state { font-size: var(--text-sm); color: var(--color-muted); }
+.step.is-waiting .step-label { color: var(--color-muted); }
+.step.is-working { background: var(--color-paper-3); }
+.step.is-failed .step-state { color: var(--color-pencil); }
+.step-elapsed { font-family: var(--font-outlier); font-weight: 500; font-size: var(--text-sm); }
+.run-error { margin: var(--space-xs) 0; }
+
+/* Proof, the signature: each measured value on a dimension string against its part's limit.
+ * The strip's positions come from --at, a fraction of the strip set inline from ngspice's values. */
+.proof h3 { margin: var(--space-lg) 0 var(--space-xs); }
+.proof .num { font-family: var(--font-outlier); font-weight: 500; font-variant-numeric: tabular-nums; }
+.proof-summary { font-size: var(--text-sm); color: var(--color-ink-2); }
+.proof-rows { list-style: none; margin: 0; padding: 0; }
+.proof-row { padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.proof-part { font-size: var(--text-sm); color: var(--color-ink-2); }
+.strip { position: relative; height: 48px; margin: 0 var(--space-2xs); }
+.strip-line { position: absolute; left: 0; right: 0; top: 32px; height: var(--rule-hair); background: var(--color-rule); }
+.strip-line::before, .strip-line::after { content: ""; position: absolute; top: calc(var(--tick) / -2); width: var(--rule-hair); height: var(--tick); background: var(--color-rule); transform: rotate(45deg); }
+.strip-line::before { left: 0; } .strip-line::after { right: 0; }
+.strip-limit { position: absolute; left: calc(var(--at) * 100%); top: 0; bottom: 0; width: var(--rule-hair); background: var(--color-rule); }
+.strip-limit .num { position: absolute; top: 0; left: var(--space-2xs); font-size: var(--text-xs); white-space: nowrap; line-height: 1; }
+.mark { position: absolute; left: calc(var(--at) * 100%); top: 24px; width: var(--rule-heavy); height: 16px; transform: translateX(-50%); }
+.mark.is-before { background: var(--color-pencil); }
+.mark.is-after { width: calc(var(--rule-heavy) * 2); background: var(--color-ink); }
+/* A value past the strip's end sits on the end tick; the break says the string is not to scale there. */
+.break { position: absolute; right: var(--space-sm); top: 26px; width: 6px; height: 12px; background: var(--color-paper-2); border-inline: var(--rule-hair) solid var(--color-rule); transform: skewX(-24deg); }
+.proof-figures { display: flex; gap: var(--space-lg); margin: var(--space-2xs) 0 0; }
+.proof-figures div { display: flex; gap: var(--space-xs); align-items: baseline; }
+.proof-figures dt { font-size: var(--text-sm); color: var(--color-muted); }
+.proof-figures dd { margin: 0; }
+.proof-figures .is-before { color: var(--color-pencil); }
+.proof-figures .is-missing { font-size: var(--text-sm); color: var(--color-muted); }
+.proof-register { width: 100%; margin-top: var(--space-sm); border-collapse: collapse; font-size: var(--text-sm); }
+.proof-register th { text-align: left; font-weight: 500; color: var(--color-muted); }
+.proof-register th, .proof-register td { padding: var(--space-2xs) var(--space-xs) var(--space-2xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); }
