@@ -19,3 +19,8 @@ Plan 3 deploy, 2026-12-08, same VM, with Postgres 16 and backups on the VM disk:
 - Idle RAM: 451 of 952 MB used, Postgres 41 MB of it.
 - Backup and restore drill: one checkpoint row written with the app's Postgres saver (no model keys on the VM yet), `circuit-sketcher-backup.service` run by hand (1594 bytes), restored into `circuit_restore` with `restore.sh`, counts equal to live (checkpoints 1, blobs 0, writes 0), scratch database dropped: 2 s for restore, compare and drop. The drill row was deleted afterwards.
 - Exposure: TCP connect scan of ports 1 to 10000 found only 22, 80 and 443; 5432, 8000 and 8001 do not answer. No CSP violations in the browser during the public replay.
+
+Plan 3b deploy, 2026-12-08, same VM, with Blueprint whiteprint UI, self-hosted fonts, `/api/preview`, and 7 recorded replays:
+
+- Deploy `f64ad7b`: 64 s total from the PC (local build 10 s, upload 17 s), 46 s on the VM; smoke check 14 s, `/api/config` is `{"live_runs":false}`, `POST /api/threads` answers 403.
+- Live verification: 4 of 4 e2e tests (`test_live_check`, `test_replay_fixes_the_led`, `test_replay_shows_the_overcurrent_strip`, `test_replay_works_on_live_drifting_bjt`) passed in 26.22 s; `led_overcurrent` replay shows `98.6 mA` before, `19.3 mA` after against `limit 20.0 mA`, with 0 CSP violations and 0 page errors.
