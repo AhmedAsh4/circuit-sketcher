@@ -3,6 +3,7 @@ import json
 from importlib import resources
 
 from langchain.agents import create_agent
+from langchain.agents.structured_output import ToolStrategy
 from langchain.agents.middleware import (
     ModelCallLimitMiddleware,
     ModelFallbackMiddleware,
@@ -12,7 +13,7 @@ from langchain.agents.middleware import (
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 
-from ..circuit.schema import Circuit, Issue
+from ..circuit.schema import PINS, REQUIRED_PARAMS, Circuit, Issue
 from ..graph.state import Proposal
 from ..tools.check import LabContext, check_edits
 from ..tools.snap import snap_to_series
@@ -26,8 +27,16 @@ SUMMARY_TRIGGER_TOKENS = 12000
 SUMMARY_KEEP_MESSAGES = 8
 
 
+def _parts_table() -> str:
+    # Built from the schema so the names the model sees are the names apply_edits accepts.
+    rows = [f"- {kind}: pins {', '.join(pins)}; required params {', '.join(REQUIRED_PARAMS[kind]) or 'none'}"
+            for kind, pins in PINS.items()]
+    return "Pin names and required params per kind (a resistor value is param `r`, in ohms):\n" + "\n".join(rows)
+
+
 def _system_prompt() -> str:
-    return resources.files(__package__).joinpath("prompts/quickfix.md").read_text(encoding="utf-8")
+    text = resources.files(__package__).joinpath("prompts/quickfix.md").read_text(encoding="utf-8")
+    return text.rstrip() + "\n\n" + _parts_table() + "\n"
 
 
 def build_quickfix(model: BaseChatModel, fallback: BaseChatModel | None):
@@ -43,7 +52,8 @@ def build_quickfix(model: BaseChatModel, fallback: BaseChatModel | None):
         tools=[check_edits, snap_to_series],
         system_prompt=_system_prompt(),
         context_schema=LabContext,
-        response_format=Proposal,
+        # Groq rejects provider JSON mode alongside tools; a tool-call answer works on both providers.
+        response_format=ToolStrategy(Proposal),
         middleware=middleware,
     )
 

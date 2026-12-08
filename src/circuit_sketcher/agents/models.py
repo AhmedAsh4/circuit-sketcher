@@ -3,14 +3,18 @@ import os
 
 import groq
 from google.genai import errors as genai_errors
+from google.genai import types as genai_types
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 _GOOGLE_PROVIDERS = ("google_genai:", "google-genai:", "gemini:")
 _BUSY_CLASS_MARKERS = ("RateLimit", "ResourceExhausted")
 _OUTAGE_ERRORS = (groq.APIConnectionError, genai_errors.ServerError)  # APITimeoutError is a subclass
 _RATE_LIMIT_STATUS = 429
 _SERVER_ERROR_MIN_STATUS = 500
+MAX_OUTPUT_TOKENS = 900
 
 
 class ModelBusy(Exception):
@@ -22,8 +26,34 @@ def _model_from_env(var: str) -> BaseChatModel:
     if not name:
         raise RuntimeError(f"{var} is not set. Put an init_chat_model string such as 'google_genai:<model>' in .env.")
     if name.startswith(_GOOGLE_PROVIDERS):
-        return init_chat_model(name, google_api_key=os.environ["GEMINI_API_KEY"])
-    return init_chat_model(name)
+        # GOOGLE_API_KEY is what the Plan 1 evals and langchain-google-genai already use.
+        key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not key:
+            raise RuntimeError("Set GEMINI_API_KEY (or GOOGLE_API_KEY) in .env for a Gemini model.")
+        return _Gemini(model=name.split(":", 1)[1], google_api_key=key)
+    # Groq's free tier caps output tokens per minute (1000 for qwen) and rejects any request whose
+    # reserved output exceeds it, so every call 429'd before this cap. One step needs far fewer.
+    return init_chat_model(name, max_tokens=MAX_OUTPUT_TOKENS)
+
+
+class _Gemini(ChatGoogleGenerativeAI):
+    """Gemini with tool parameters sent as raw JSON Schema.
+
+    langchain-google-genai 4.5.4 rebuilds tool schemas itself and drops any union inside an array,
+    so Gemini saw each edit op as an empty object (or a string) and could never send a real one.
+    A ready `types.Tool` passes its converter untouched, and Gemini reads `anyOf` and `$defs` there.
+    """
+
+    def bind_tools(self, tools, *, tool_choice=None, **kwargs):
+        declarations = []
+        for t in tools:
+            fn = convert_to_openai_tool(t)["function"]
+            declarations.append(genai_types.FunctionDeclaration(
+                name=fn["name"], description=fn.get("description", ""),
+                parameters_json_schema=fn.get("parameters") or {"type": "object", "properties": {}}))
+        if tool_choice:
+            kwargs["tool_choice"] = tool_choice
+        return self.bind(tools=[genai_types.Tool(function_declarations=declarations)], **kwargs)
 
 
 def primary_model() -> BaseChatModel:

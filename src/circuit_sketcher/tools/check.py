@@ -37,15 +37,20 @@ def _parse_ops(ops: list) -> tuple[list[EditOp], dict | None]:
     return parsed, None
 
 
+def _invalid_args(err: ValidationError) -> str:
+    """A malformed op fails tool-arg validation; report it like an apply error instead of raising."""
+    loc = err.errors()[0]["loc"]
+    index = loc[1] if len(loc) > 1 and loc[0] == "ops" and isinstance(loc[1], int) else 0
+    return _json({"error": _op_error(err), "op_index": index})
+
+
 @tool
-def check_edits(ops: list[EditOp | dict], runtime: ToolRuntime[LabContext]) -> str:
+def check_edits(ops: list[EditOp], runtime: ToolRuntime[LabContext]) -> str:
     """Try edit ops on a copy of the drawn circuit and return the issues the checker finds.
 
     Nothing is saved. Returns JSON with `issues` (code, components, message) and `sim_ok`,
     or `error` and `op_index` when an op cannot be applied.
     """
-    # `| dict` keeps the op schema for the model but lets a malformed op reach this body,
-    # so it comes back as an error result and never as a raised exception.
     parsed, failure = _parse_ops(ops)
     if failure:
         return _json(failure)
@@ -57,3 +62,7 @@ def check_edits(ops: list[EditOp | dict], runtime: ToolRuntime[LabContext]) -> s
     result = check_circuit(edited, sim=ctx.sim)
     issues = [{"code": i.code, "components": list(i.components), "message": i.message} for i in result.issues]
     return _json({"issues": issues, "sim_ok": result.sim_ok})
+
+
+# A typed `ops` schema is what lets Gemini fill op fields (an anyOf with `dict` made it send `{}`).
+check_edits.handle_validation_error = _invalid_args

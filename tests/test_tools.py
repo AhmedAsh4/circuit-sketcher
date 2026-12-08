@@ -69,6 +69,11 @@ def test_malformed_op_is_an_error_not_an_exception(led_circuit):
     assert out["op_index"] == 0 and out["error"]
 
 
+def test_malformed_later_op_names_its_index(led_circuit):
+    out = json.loads(_invoke(led_circuit, [{"op": "remove_component", "component": "R1"}, "add R2"]))
+    assert out["op_index"] == 1 and out["error"]
+
+
 def test_context_sim_is_used_when_present(led_circuit):
     seen = []
 
