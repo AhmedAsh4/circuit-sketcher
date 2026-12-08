@@ -1,0 +1,52 @@
+/* Hallmark · skin for the CircuitJS iframe, Blueprint whiteprint (see web/src/app.css for the stamp)
+ * Fonts, colours and borders only: CircuitJS lays itself out by pixel constants (MENUBARHEIGHT,
+ * TOOLBARHEIGHT), so nothing here changes a size, a padding or a position. Linked by
+ * skinCircuitJS in web/src/circuitjs.ts, which also adds the Plex Sans faces. */
+:root {
+  /* Copies of web/src/styles/tokens.css: the iframe is its own document. Change both together. */
+  --color-paper:   oklch(97.5% 0.006 240);
+  --color-paper-2: oklch(95.5% 0.008 240);
+  --color-paper-3: oklch(93% 0.010 242);
+  --color-ink:     oklch(35% 0.105 256);
+  --color-muted:   oklch(52% 0.07 255);
+  --color-rule:    oklch(35% 0.105 256 / 0.85);
+  --color-rule-2:  oklch(35% 0.105 256 / 0.16);
+  --font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;
+}
+
+body, table td, select, button, input { font-family: var(--font-body); color: var(--color-ink); }
+body { background: var(--color-paper); }
+
+/* CircuitJS paints its canvas #fff; multiplied over the sheet it reads as the sheet, and ink
+ * stays ink because the sheet is near white. */
+.canvasWrapper canvas { mix-blend-mode: multiply; }
+
+.gwt-MenuBar-horizontal { background: var(--color-paper-2); border-color: var(--color-rule-2); }
+.gwt-MenuBar-horizontal > table { background: var(--color-paper-2); }
+td.gwt-MenuItem { font-family: var(--font-body) !important; font-weight: 500; color: var(--color-ink); }
+td.gwt-MenuItem.open, td.gwt-MenuItem:hover { background: var(--color-paper-3); }
+
+.menuDropdown, .elmContextMenu, .scrollValuePopup, .componentSearchList, .command-palette {
+  background: var(--color-paper); border-color: var(--color-rule); border-radius: 0; box-shadow: none;
+}
+.menuDropdown .menuDropdown { background: var(--color-paper-2); border-color: var(--color-rule-2); }
+.menuItem { color: var(--color-ink); }
+.menuItem:hover, .hasSubmenu:hover, .hasSubmenu.open { background: var(--color-paper-3); }
+.menuItem:active, td.gwt-MenuItem:active, .topButton:active, .chbut:active { background: var(--color-rule-2); }
+.menuItem.menuItemDisabled, .menuItem.menuItemDisabled:hover { color: var(--color-muted); background: none; }
+.menuSeparator { background: var(--color-rule-2); }
+.menuSubhead, .shortcutHint { color: var(--color-muted); }
+.scrollValuePopup-label.selected { border-color: var(--color-ink); }
+
+.componentSearchInput { color: var(--color-ink); background: var(--color-paper); border-color: var(--color-rule); border-radius: 0; }
+.componentSearchInput:focus { border-color: var(--color-ink); box-shadow: none; }
+.componentSearchInput:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 0; }
+.componentSearchItemSelected, .command-palette-item-selected { color: var(--color-paper); background: var(--color-ink); }
+.command-palette-input { color: var(--color-ink); background: var(--color-paper); border-bottom-color: var(--color-rule-2); }
+
+/* The toolbar sets its colours inline, so these need !important to win. */
+.mainToolbar { background-color: var(--color-paper-2) !important; border-color: var(--color-rule-2) !important; }
+.mainToolbar span { color: var(--color-ink) !important; }
+
+.topButton, .chbut { color: var(--color-ink); background: var(--color-paper-2); border-color: var(--color-rule); border-radius: 0; }
+.topButton:focus-visible, .chbut:focus-visible, .menuItem:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 0; }

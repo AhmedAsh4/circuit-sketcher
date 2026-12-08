@@ -1,37 +1,47 @@
-* { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, sans-serif; }
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Blueprint (deal 2/3, seed circuit-sketcher-draw-circuit-1a42·d0e0b6e2·2026-12-08·r0)
+ * nav: 48px top bar, wordmark, example select, run mode, About · signature: the proof strip, dimension strings of real ngspice values against limits · states: loading, empty, error, full · blueprint: whiteprint sheet, brownline red pencil for errors and flags only
+ * axes: mid/geometric-sans/neutral · posture: drenched · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H3 E4 S4 R5 V3 · weakest: H, this task lays tokens under the old layout; the bench grid and inspector order land in Tasks 8a and 8b */
+@import url("./styles/tokens.css");
+@import url("./styles/base.css");
+
 .app { display: flex; flex-direction: column; height: 100vh; }
-header { display: flex; align-items: center; gap: 1.5rem; padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; }
-header h1 { font-size: 1.2rem; margin: 0; }
+header { display: flex; align-items: center; gap: var(--space-lg); min-height: 48px; padding: 0 var(--space-md); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+header h1 { font-size: var(--text-md); text-transform: uppercase; }
 main { flex: 1; display: flex; min-height: 0; }
-main iframe { flex: 1; border: 0; }
-aside { width: 22rem; overflow: auto; padding: 1rem; border-left: 1px solid #ddd; }
-.link { background: none; border: 0; color: #0645ad; cursor: pointer; text-decoration: underline; margin-left: auto; }
-.about pre { font-size: 0.75rem; white-space: pre-wrap; }
-.issues { padding-left: 1.2rem; }
-.issues li { margin: 0.4rem 0; }
-.issues li.error { color: #b00; }
-.issues li.warning { color: #8a5a00; }
-.issues li.ok { color: #176c2e; list-style: none; margin-left: -1.2rem; }
-.note { font-size: 0.85rem; color: #555; }
-.snapshot { width: 100%; background: #000; margin-top: 1rem; }
-[role="alert"] { color: #b00; }
+aside { width: 400px; overflow: auto; padding: var(--space-md); background: var(--color-paper-2); border-left: var(--rule-hair) solid var(--color-rule-2); }
+select, input { min-height: 36px; padding: 0 var(--space-xs); color: var(--color-ink); background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); border-radius: 0; }
+button { min-height: 36px; padding: 0 var(--space-md); color: var(--color-ink); background: transparent; border: var(--rule-hair) solid var(--color-rule); border-radius: 0; font-weight: 500; cursor: pointer; }
+button:hover { background: var(--color-paper-3); }
+button:active { background: var(--color-rule-2); }
+button:disabled { color: var(--color-muted); border-color: var(--color-rule-2); background: transparent; cursor: not-allowed; }
+.link { min-height: auto; padding: 0; border: 0; background: none; color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; margin-left: auto; }
+.link:hover { background: none; text-decoration: none; }
+.about pre { font-family: var(--font-outlier); font-size: var(--text-xs); white-space: pre-wrap; }
+.about h3 { margin-top: var(--space-lg); }
+.issues { padding-left: var(--space-md); }
+.issues li { margin: var(--space-xs) 0; }
+.issues li.error { color: var(--color-pencil); }
+.issues li.warning { color: var(--color-ink); }
+.issues li.ok { color: var(--color-ink); list-style: none; margin-left: calc(-1 * var(--space-md)); }
+.note { font-size: var(--text-sm); color: var(--color-muted); }
+.snapshot { width: 100%; margin-top: var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); }
+[role="alert"] { color: var(--color-pencil); }
 .stage { flex: 1; position: relative; display: flex; min-width: 0; }
 .stage iframe { flex: 1; border: 0; }
 /* Transparent, but it takes the pointer events so the drawing cannot be edited mid-run. */
 .overlay { position: absolute; inset: 0; background: transparent; cursor: not-allowed; }
-.overlay span { display: inline-block; margin: 0.5rem; padding: 0.25rem 0.6rem; background: #fff; border: 1px solid #999; border-radius: 4px; font-size: 0.85rem; }
-.fix { margin-bottom: 0.75rem; padding: 0.4rem 1rem; font-size: 1rem; cursor: pointer; }
-.run { margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #ddd; }
-.badge { margin: 0 0 0.5rem; padding: 0.3rem 0.5rem; background: #eef3ff; border: 1px solid #b8c7ee; border-radius: 4px; font-size: 0.85rem; }
-.runlog { padding-left: 1.2rem; margin: 0.5rem 0; }
-.runlog li.error { color: #b00; }
-.explanation { white-space: pre-wrap; background: #f6f6f6; padding: 0.5rem; border-radius: 4px; }
-.approval { border: 1px solid #999; border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
-.approval h2 { font-size: 1rem; margin: 0 0 0.4rem; }
-.approval ul { padding-left: 1.2rem; }
-.approval .value { display: block; font-size: 0.85rem; margin-top: 0.2rem; }
-.approval .value input { margin-left: 0.4rem; width: 8rem; }
-.approval .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.approval button { cursor: pointer; }
-.approval button:disabled { cursor: not-allowed; }
+.overlay span { display: inline-block; margin: var(--space-xs); padding: var(--space-2xs) var(--space-xs); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
+.fix { width: 100%; margin-bottom: var(--space-sm); color: var(--color-accent-ink); background: var(--color-ink); border-color: var(--color-ink); }
+.fix:hover { background: var(--color-ink-2); }
+.run { margin-bottom: var(--space-md); padding-bottom: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.badge { margin: 0 0 var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.runlog { padding-left: var(--space-md); margin: var(--space-xs) 0; }
+.runlog li.error { color: var(--color-pencil); }
+.explanation { white-space: pre-wrap; }
+.approval { border: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) var(--space-sm); margin: var(--space-xs) 0; }
+.approval h2 { font-size: var(--text-md); margin: 0 0 var(--space-xs); }
+.approval ul { padding-left: var(--space-md); }
+.approval .value { display: block; font-size: var(--text-sm); margin-top: var(--space-2xs); }
+.approval .value input { margin-left: var(--space-xs); width: 8rem; font-family: var(--font-outlier); }
+.approval .buttons { display: flex; flex-wrap: wrap; gap: var(--space-xs); }

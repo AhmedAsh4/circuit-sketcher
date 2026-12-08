@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { About } from './About'
 import { createCheckLoop, postCheck, type CheckLoop, type CheckResponse } from './checkLoop'
-import { snapshotSvg, waitForSim, type Sim } from './circuitjs'
+import { circuitjsUrl, skinCircuitJS, snapshotSvg, waitForSim, type Sim } from './circuitjs'
 import { GALLERY } from './gallery'
 import { IssueList } from './IssueList'
 import { addMarkers } from './markers'
@@ -28,8 +28,9 @@ export default function App() {
   const { active, reset } = run
 
   useEffect(() => {
-    if (!iframe.current) return
-    waitForSim(iframe.current).then(setSim, (err: Error) => setError(err.message))
+    const frame = iframe.current
+    if (!frame) return
+    waitForSim(frame).then((s) => { skinCircuitJS(frame); setSim(s) }, (err: Error) => setError(err.message))
   }, [])
 
   useEffect(() => {
@@ -94,8 +95,7 @@ export default function App() {
       </header>
       <main>
         <div className="stage">
-          {/* An empty `cct` start circuit stops CircuitJS loading its default example after ours. */}
-          <iframe ref={iframe} title="CircuitJS" src={`/circuitjs/${__CJS_ENTRY__}?cct=`} />
+          <iframe ref={iframe} title="CircuitJS" src={circuitjsUrl(__CJS_ENTRY__)} />
           {active && <div className="overlay" role="status"><span>Read-only while the agent works</span></div>}
         </div>
         <aside>
