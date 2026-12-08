@@ -9,7 +9,7 @@ One job: hold the reference every plan reads and the records it leaves. No code 
 | [rulings.md](rulings.md) | the one decision log: every judgment call, dated, with what it costs if wrong | every step |
 | `spikes/` | findings of throwaway experiments ([circuitjs-api.md](spikes/circuitjs-api.md), [photo-gate.md](spikes/photo-gate.md)) | the plan task that ran the spike |
 | `verify/` | owner checks against outside services ([day1.md](verify/day1.md)) | Plan 1, then the owner |
-| `design-notes/` | measured numbers ([deploy-baseline.md](design-notes/deploy-baseline.md), one column per deploy style; [benchmark.md](design-notes/benchmark.md), E1 results) | the deploy task of each plan |
+| `design-notes/` | measured numbers ([deploy-baseline.md](design-notes/deploy-baseline.md), one column per deploy style; [benchmark.md](design-notes/benchmark.md), E1 results; [plan-3-outcomes.md](design-notes/plan-3-outcomes.md), exit criteria met or open) | the deploy task of each plan |
 
 ## Rules
 - One home per fact. A decision goes in `rulings.md`; other files link to it.
