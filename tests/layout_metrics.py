@@ -10,7 +10,6 @@ from circuit_sketcher.circuitjs.xml_import import GROUND, TAG_GROUND, TAG_WIRE
 
 POST_CLEARANCE = 8  # a part body is shrunk by this much at each post end
 _BODY_HALF_WIDTH = 8  # a two-pin body is drawn this far to each side of its axis
-_MULTI_BODY_HALF_WIDTH = 16
 _NOT_PARTS = frozenset({TAG_WIRE, TAG_GROUND, "o", "adj", "h", "mm", "rlm", "ccm", "tm", "clm", "dm"})
 
 
@@ -51,7 +50,6 @@ def _body(tag: str, attrs, box: Box) -> tuple[float, float, float, float] | None
         xs = [x for x, _ in p.values()]
         ys = [y for _, y in p.values()]
         lo_x, hi_x, lo_y, hi_y = min(xs), max(xs), min(ys), max(ys)
-        half = _MULTI_BODY_HALF_WIDTH
     else:
         lo_x, hi_x = sorted((box.x1, box.x2))
         lo_y, hi_y = sorted((box.y1, box.y2))
@@ -81,7 +79,10 @@ def _interiors_meet(a, b) -> bool:
 
 
 def overlapping_parts(xml: str) -> list[tuple[str, str]]:
-    """Pairs of part bodies whose interiors intersect. Parts sharing a post never count."""
+    """Pairs of part bodies whose interiors intersect. Parts sharing a post never count.
+
+    Parts are named by tag and a per-tag counter in document order ("r1", "a1"), not by component id.
+    """
     bodies = _part_bodies(xml)
     return [(n1, n2) for (n1, b1), (n2, b2) in combinations(bodies, 2) if _interiors_meet(b1, b2)]
 

@@ -1,9 +1,11 @@
 """Export reuses the drawn wires and routes new connections orthogonally without merging nodes."""
 import json
+import time
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from defusedxml.ElementTree import fromstring
 from pydantic import TypeAdapter
 
 from circuit_sketcher.circuit.edits import EditOp, apply_edits
@@ -11,7 +13,10 @@ from circuit_sketcher.circuit.match import netlist_match
 from circuit_sketcher.circuitjs.xml_export import export_circuitjs
 from circuit_sketcher.circuitjs.xml_import import import_circuitjs
 from evals.generators.faults import generate_faults
-from tests.layout_metrics import diagonals, ground_boxes, same_nets, wire_boxes
+from evals.templates import TEMPLATES
+from tests.layout_metrics import (
+    diagonals, ground_boxes, overlapping_parts, same_nets, wire_boxes, wires_through_bodies,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 _DIRS = (ROOT / "tests" / "fixtures" / "circuitjs", ROOT / "web" / "src" / "gallery")
@@ -64,7 +69,7 @@ def test_round_trip_keeps_nets(path):
 def test_led_fix_keeps_unchanged_wires_and_routes_orthogonally():
     first, fixed = _led_fixed()
     out = export_circuitjs(fixed)
-    assert "R1" not in fixed.layout  # R1 is new; the old placement draws it
+    assert "R1" not in fixed.layout  # R1 is new; place() draws it
     back = import_circuitjs(out).circuit
     r1 = back.layout["R1"]
     r1_posts = {(r1.x1, r1.y1), (r1.x2, r1.y2)}
@@ -84,14 +89,55 @@ def _rails_off_ground(c) -> bool:
         not any(n in x.pins.values() and "0" in x.pins.values() for x in sources) for n in supply)
 
 
-def test_fifty_faults_round_trip_keeps_nets():
-    # Every wire here is routed, so this is the merge test. Orthogonality is not asserted: the old grid
-    # placement can box a link in (Task 3 replaces it). netlist_match, not same_nets: the importer
-    # renumbers ids in document order, and a fault's components are not in id order.
+_BBOX_MAX = (1024, 768)
+_EXPORT_BUDGET_S = 0.2
+
+
+def _corpus():
+    """The 50 generated faults and the clean templates, none with a layout. Returns (cases, skipped)."""
+    cases, skipped = [], 0
     for ex in generate_faults(50, seed=7):
-        if any("pulse" in x.params for x in ex.circuit.components):
-            continue  # pulse sources cannot be exported yet
-        if _rails_off_ground(ex.circuit):
-            continue  # CircuitJS op-amps have no supply pins; Plan 2's exporter cannot keep these either
-        out = export_circuitjs(ex.circuit)
-        assert netlist_match(import_circuitjs(out).circuit, ex.circuit), ex.id
+        if any("pulse" in x.params for x in ex.circuit.components) or _rails_off_ground(ex.circuit):
+            skipped += 1  # CircuitJS op-amps have no supply pins; Plan 2's exporter cannot keep these either
+            continue
+        cases.append((ex.id, ex.circuit))
+    cases += [(f"template:{name}", c) for name, c in TEMPLATES.items()]
+    return cases, skipped
+
+
+def _extent(xml: str) -> tuple[int, int]:
+    xs, ys = [], []
+    for node in fromstring(xml):
+        if "x" in node.attrib:
+            x1, y1, x2, y2 = (int(v) for v in node.attrib["x"].split())
+            xs += [x1, x2]
+            ys += [y1, y2]
+    return max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _export_seconds(c) -> float:
+    best = float("inf")
+    for _ in range(3):  # min of 3 runs, so a noisy machine does not fail the bound
+        start = time.perf_counter()
+        export_circuitjs(c)
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+def test_corpus_skips_exactly_the_four_supply_faults():
+    assert _corpus()[1] == 4
+
+
+@pytest.mark.parametrize("case", _corpus()[0], ids=lambda case: case[0])
+def test_corpus_places_and_routes_cleanly(case):
+    # netlist_match, not same_nets: the importer renumbers ids in document order, and a fault's
+    # components are not in id order.
+    name, c = case
+    out = export_circuitjs(c)
+    assert netlist_match(import_circuitjs(out).circuit, c), name
+    assert diagonals(out) == []
+    assert wires_through_bodies(out) == []  # an aligned fallback is straight, so diagonals alone misses it
+    assert overlapping_parts(out) == []
+    width, height = _extent(out)
+    assert width <= _BBOX_MAX[0] and height <= _BBOX_MAX[1]
+    assert _export_seconds(c) < _EXPORT_BUDGET_S

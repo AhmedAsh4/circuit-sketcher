@@ -262,19 +262,28 @@ def _paths(p: Point, q: Point) -> list[list[Point]]:
     return out
 
 
-def _route(p: Point, q: Point, node: str, blocked: Blocked) -> list[Segment]:
+class NoRoute(ValueError):
+    """No straight, L or Z route exists; raised instead of the fallback when routing is strict."""
+
+
+def _route(p: Point, q: Point, node: str, blocked: Blocked, strict: bool = False) -> list[Segment]:
     for path in _paths(p, q):
         segs = [(a, b) for a, b in zip(path, path[1:]) if a != b]
         if segs and all(blocked.allows(s, node) for s in segs):
             return segs
+    if strict:
+        raise NoRoute(f"no orthogonal route for node {node} from {p} to {q}")
     # ponytail: diagonal fallback, add a grid router (A*) if the corpus test ever hits it
     if blocked.joins((p, q), node):
         raise ValueError(f"no route for node {node} from {p} to {q} that keeps the other nodes apart")
     return [(p, q)]
 
 
-def connect(groups: list[set[Point]], node: str, blocked: Blocked) -> list[Box]:
-    """Wires joining `groups` of one node: Prim by Manhattan distance, each link the first legal shape."""
+def connect(groups: list[set[Point]], node: str, blocked: Blocked, strict: bool = False) -> list[Box]:
+    """Wires joining `groups` of one node: Prim by Manhattan distance, each link the first legal shape.
+
+    With `strict`, a link with no orthogonal route raises NoRoute instead of taking the fallback.
+    """
     groups = [g for g in groups if g]
     if len(groups) < 2:
         return []
@@ -286,10 +295,19 @@ def connect(groups: list[set[Point]], node: str, blocked: Blocked) -> list[Box]:
         tree |= rest.pop(j)
         if p == q:
             continue
-        for s in _route(p, q, node, blocked):
+        for s in _route(p, q, node, blocked, strict):
             blocked.add(s, node)
             out.append(_box(s))
     return out
+
+
+def connect_all(post_node: dict[Point, str], nets: list[tuple[str, list[Segment]]], bodies: list[tuple[Point, ...]],
+                grounds: list[Segment], strict: bool = False) -> tuple[Blocked, list[Box]]:
+    """New wires for every node but ground, in sorted node order, and the `Blocked` they leave behind."""
+    blocked = Blocked(post_node, nets, bodies, grounds)
+    wires = [w for node in sorted(set(post_node.values()) - {GROUND})
+             for w in connect(node_groups(node, post_node, nets), node, blocked, strict)]
+    return blocked, wires
 
 
 def node_groups(node: str, post_node: dict[Point, str], nets: list[tuple[str, list[Segment]]]) -> list[set[Point]]:
