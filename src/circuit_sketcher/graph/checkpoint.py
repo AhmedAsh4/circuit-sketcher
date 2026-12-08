@@ -19,13 +19,25 @@ _USAGE = "usage: python -m circuit_sketcher.graph.checkpoint setup"
 
 
 @contextlib.contextmanager
+def open_pool(database_url: str) -> Iterator[ConnectionPool]:
+    """Yield an open Postgres pool shared by the checkpointer and auth store."""
+    with ConnectionPool(
+        database_url,
+        min_size=2,
+        max_size=6,
+        kwargs={"autocommit": True, "row_factory": dict_row},
+        open=True,
+    ) as pool:
+        yield pool
+
+
+@contextlib.contextmanager
 def open_checkpointer(database_url: str | None) -> Iterator[BaseCheckpointSaver]:
     """Yield a checkpointer; the Postgres pool is closed on exit."""
     if not database_url:
         yield InMemorySaver(serde=lab_serde())
         return
-    with ConnectionPool(database_url, kwargs={"autocommit": True, "row_factory": dict_row},
-                        open=True) as pool:
+    with open_pool(database_url) as pool:
         yield PostgresSaver(pool, serde=lab_serde())
 
 
