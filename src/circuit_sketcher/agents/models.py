@@ -73,6 +73,18 @@ def _http_status(err: Exception) -> int | None:
     return None
 
 
+def is_rejected_tool_call(err: Exception) -> bool:
+    """True when Groq refused the model's own tool call (400, code `tool_use_failed`).
+
+    Groq validates tool arguments server side, so a model answer that breaks the schema arrives as
+    an error instead of a message. It is a bad answer, not a bad request, so it means "no proposal".
+    """
+    if not isinstance(err, groq.BadRequestError) or not isinstance(err.body, dict):
+        return False
+    detail = err.body.get("error", err.body)
+    return isinstance(detail, dict) and detail.get("code") == "tool_use_failed"
+
+
 def is_busy_error(err: Exception) -> bool:
     """True when the model is rate limited or its provider is down, false for anything else.
 

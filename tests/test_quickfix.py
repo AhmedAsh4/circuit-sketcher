@@ -112,6 +112,20 @@ def _groq_error(cls, status: int):
     return cls("provider said no", response=httpx.Response(status, request=request), body=None)
 
 
+def test_groq_rejecting_the_tool_call_means_no_proposal(led_circuit):
+    # Seen in E1: Gemini 429'd, the Groq fallback sent a Proposal without `ops`, and Groq
+    # answered 400 tool_use_failed. That is a bad answer from the model, not a crash.
+    request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    body = {"error": {"message": "tool call validation failed: parameters for tool Proposal did not "
+                      "match schema: missing properties: 'ops'", "type": "invalid_request_error",
+                      "code": "tool_use_failed"}}
+    rejected = groq.BadRequestError("tool call validation failed", body=body,
+                                    response=httpx.Response(400, request=request))
+    primary = ScriptedChatModel(responses=[RateLimited("slow down")])
+    fallback = ScriptedChatModel(responses=[rejected])
+    assert run_quickfix(build_quickfix(primary, fallback), led_circuit, [_issue()], None, sim=None) is None
+
+
 def _genai_error(cls, code: int):
     return cls(code, {"error": {"code": code, "message": "provider said no", "status": "X"}})
 
