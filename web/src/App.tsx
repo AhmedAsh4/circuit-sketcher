@@ -3,12 +3,20 @@ import { About } from './About'
 import { createCheckLoop, postCheck, type CheckLoop, type CheckResponse } from './checkLoop'
 import { circuitjsUrl, skinCircuitJS, snapshotSvg, waitForSim, type Sim } from './circuitjs'
 import { GALLERY } from './gallery'
-import { IssueList } from './IssueList'
+import { Inspector } from './Inspector'
 import { addMarkers } from './markers'
-import { RunPanel } from './RunPanel'
-import { Snapshot } from './Snapshot'
+import { touchedParts } from './opText'
+import { ProofPanel } from './ProofPanel'
+import { TopBar } from './TopBar'
 import { SIGN_IN_NOTICE, useRun } from './useRun'
 import './app.css'
+
+const WORKING = 'The agent is working. The drawing is read-only until it finishes'
+const WAITING = 'Waiting for your approval. The drawing is read-only until it finishes'
+
+// The check taken when Fix it was clicked, and the parts the approved ops name, until the check after the run.
+type Pending = { before: CheckResponse | null; touched: Set<string>; started: boolean }
+type Proof = { before: CheckResponse | null; after: CheckResponse; touched: string[] }
 
 export default function App() {
   const iframe = useRef<HTMLIFrameElement>(null)
@@ -24,8 +32,13 @@ export default function App() {
   const [example, setExample] = useState(0)
   const [showAbout, setShowAbout] = useState(false)
   const [liveRuns, setLiveRuns] = useState(false)
+  const [proof, setProof] = useState<Proof | null>(null)
+  const pending = useRef<Pending | null>(null)
+  const activeRef = useRef(false)
+  const statusRef = useRef<string>('idle')
   const run = useRun(sim)
   const { active, reset } = run
+  const { view, preview } = run
 
   useEffect(() => {
     const frame = iframe.current
@@ -44,6 +57,12 @@ export default function App() {
       post: postCheck,
       onResult: (r) => {
         baseline.current ??= lastExport.current
+        const p = pending.current
+        // The first check after a finished run is the proof's "after"; a rejected or failed run proves nothing.
+        if (p?.started && !activeRef.current) {
+          pending.current = null
+          if (statusRef.current === 'done' && p.touched.size > 0) setProof({ before: p.before, after: r, touched: [...p.touched] })
+        }
         setError(null)
         setStale(false)
         setResult(r)
@@ -58,8 +77,20 @@ export default function App() {
 
   // The agent edits the drawing while a run is active, so no checks run until it ends.
   useEffect(() => {
+    activeRef.current = active
+    if (active && pending.current) pending.current.started = true
     if (active) loop.current?.pause(); else loop.current?.resume()
   }, [active, sim])
+
+  useEffect(() => { statusRef.current = view.status }, [view.status])
+
+  // The parts the approved ops name; a rejected round names none.
+  useEffect(() => {
+    const { approval } = view
+    const decision = approval?.decision
+    if (!pending.current || !approval || !decision || decision.type === 'reject') return
+    for (const id of touchedParts(decision.type === 'edit' ? decision.ops : approval.proposal.ops)) pending.current.touched.add(id)
+  }, [view])
 
   useEffect(() => {
     if (!sim) return
@@ -75,40 +106,37 @@ export default function App() {
     const edited = baseline.current !== null && sim.exportCircuit() !== baseline.current
     if (!liveRuns && edited) return run.notice(SIGN_IN_NOTICE)
     setStale(true) // the issue list is out of date until the check after the run
+    setProof(null)
+    pending.current = { before: result, touched: new Set(), started: false }
     if (liveRuns) run.startLive()
-    else run.startReplay(GALLERY[example].id)
+    else run.startReplay(GALLERY[example].id, GALLERY[example].xml)
   }
+
+  const awaiting = view.status === 'awaiting'
+  const showing = awaiting && preview.mode !== 'none'
+  const band = showing ? (preview.mode === 'proposal' ? 'Showing the proposed fix' : 'Showing the current drawing')
+    : awaiting ? WAITING : WORKING
 
   return (
     <div className="app">
-      <header>
-        <h1>Circuit Sketcher</h1>
-        <label>
-          Start from an example{' '}
-          <select value={example} disabled={active} onChange={(e) => setExample(Number(e.target.value))}>
-            {GALLERY.map((g, i) => <option key={g.name} value={i}>{g.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className="link" onClick={() => setShowAbout(!showAbout)}>
-          {showAbout ? 'Back' : 'About'}
-        </button>
-      </header>
+      <TopBar examples={GALLERY} example={example} locked={active} liveRuns={liveRuns} showAbout={showAbout}
+        onExample={(next) => { pending.current = null; setProof(null); setExample(next) }} onAbout={() => setShowAbout(!showAbout)} />
       <main>
         <div className="stage">
           <iframe ref={iframe} title="CircuitJS" src={circuitjsUrl(__CJS_ENTRY__)} />
-          {active && <div className="overlay" role="status"><span>Read-only while the agent works</span></div>}
+          {active && <div className="overlay" role="status"><span className="band">{band}</span></div>}
+          {showing && (
+            <button type="button" className="band-toggle" onClick={() => void run.togglePreview()}>
+              {preview.mode === 'proposal' ? 'Show current drawing' : 'Show the proposed fix'}
+            </button>
+          )}
         </div>
         <aside>
           {showAbout ? <About /> : (
-            <>
-              {error && <p role="alert">{error}</p>}
-              {hasError && !active && !stale && (
-                <button type="button" className="fix" onClick={fixIt}>Fix it</button>
-              )}
-              <RunPanel view={run.view} onDecision={run.decide} />
-              {result && <IssueList result={result} />}
-              {markedSvg && <Snapshot markedSvg={markedSvg} />}
-            </>
+            <Inspector view={view} result={result} error={error} markedSvg={markedSvg}
+              canFix={hasError && !active && !stale} onFix={fixIt} onDecision={run.decide}
+              previewNote={preview.error}
+              proof={proof && <ProofPanel before={proof.before} after={proof.after} touched={proof.touched} />} />
           )}
         </aside>
       </main>

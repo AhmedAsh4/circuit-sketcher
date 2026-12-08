@@ -35,10 +35,27 @@ function type(input: HTMLInputElement, value: string) {
   })
 }
 
-it('lists the op in words', () => {
+function cells(row: number): string[] {
+  return [...host.querySelectorAll('tbody tr')[row].querySelectorAll('th, td')].map((c) => c.textContent ?? '')
+}
+
+it('lists the op as a register row: change, part, detail, value', () => {
   show()
-  expect(host.textContent).toContain('Add resistor R2 (470 ohm) between vcc and n1')
+  expect([...host.querySelectorAll('thead th')].map((h) => h.textContent)).toEqual(['Change', 'Part', 'Detail', 'Value'])
+  expect(cells(0).slice(0, 3)).toEqual(['Add', 'R2', 'resistor between vcc and n1'])
+  expect(cells(0)[3]).toContain('ohm')
   expect(host.textContent).toContain('The LED needs a resistor.')
+})
+
+it('names its region and headings', () => {
+  show()
+  expect(host.querySelector('section[aria-label="Proposed fix"] h3')!.textContent).toBe('Proposed fix')
+})
+
+it('shows why the proposal could not be drawn on the canvas', () => {
+  show({ previewNote: 'R9 does not exist.' })
+  expect(host.textContent).toContain('R9 does not exist.')
+  expect(button('Approve')).toBeTruthy()
 })
 
 it('Approve sends an approve decision', () => {
@@ -95,7 +112,7 @@ it('is read-only with the recorded decision', () => {
   const onDecision = show({ readOnly: true, decision: { type: 'approve' } })
   expect(host.querySelector('button')).toBeNull()
   expect(host.querySelector('input')).toBeNull()
-  expect(host.textContent).toContain('Add resistor R2 (470 ohm) between vcc and n1')
+  expect(cells(0)).toEqual(['Add', 'R2', 'resistor between vcc and n1', '470 ohm'])
   expect(host.textContent).toContain('Decision: approved')
   expect(onDecision).not.toHaveBeenCalled()
 })
