@@ -23,3 +23,8 @@ def sim_ok(outputs: dict) -> dict:
 def fault_fixed(outputs: dict, reference_outputs: dict) -> dict:
     """1 when none of the expected issue codes is still reported."""
     return {"key": "fault_fixed", "score": int(not set(reference_outputs["expected_codes"]) & _codes(outputs))}
+
+
+def edit_ops(outputs: dict) -> dict:
+    """How many edit ops the agent applied. A metric, not pass or fail."""
+    return {"key": "edit_ops", "score": len(outputs["ops"])}

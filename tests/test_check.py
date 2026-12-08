@@ -56,3 +56,10 @@ def test_no_source_skips_sim():
     xml = '<cir><r x="0 0 0 64" f="0" r="1000"/><g x="0 64 0 96" f="0"/></cir>'
     r = run_check(xml, sim=lambda c: called.append(1))
     assert called == [] and r.sim_ok is False and r.sim_error is None
+
+
+def test_check_circuit_matches_run_check_issues(led_circuit, fixture_text):
+    from circuit_sketcher.check import check_circuit
+    direct = check_circuit(led_circuit, sim=None)
+    via_xml = run_check(fixture_text("circuitjs/led_ok.xml"), sim=None)
+    assert direct.issues == via_xml.issues and direct.sim_ok is False

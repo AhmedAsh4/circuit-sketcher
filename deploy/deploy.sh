@@ -29,7 +29,7 @@ git archive --format=tar "$sha" | ssh "$host" \
 	"set -e; d=/srv/circuit-sketcher/releases/$sha; rm -rf \$d; mkdir -p \$d; tar -x -C \$d"
 tar -c -C "$tmp/web" dist | ssh "$host" "tar -x -C /srv/circuit-sketcher/releases/$sha/web"
 # Config comes from this checkout, so a rollback to a ref older than deploy/ still works.
-tar -c deploy/Caddyfile deploy/systemd | ssh "$host" \
+tar -c deploy/Caddyfile deploy/backup.sh deploy/restore.sh deploy/systemd | ssh "$host" \
 	"set -e; d=/srv/circuit-sketcher/config; rm -rf \$d; mkdir -p \$d; tar -x -C \$d --strip-components=1"
 echo "upload: $((SECONDS - t)) s"
 
@@ -56,6 +56,17 @@ build_api() {
 		UV_LINK_MODE=copy uv sync --frozen --no-dev --python 3.12 --project "$rel"
 }
 
+setup_db() {
+	# A one-off systemd unit as the service user with the service's env file, so DATABASE_URL
+	# arrives exactly as it does for the API and the deploy user never reads the env file. It runs
+	# the venv's python, the one the API unit runs. Idempotent: it only creates missing tables.
+	sudo systemd-run --quiet --pipe --wait --collect \
+		-p User=circuit -p Group=circuit -p EnvironmentFile=/etc/circuit-sketcher/env \
+		-p WorkingDirectory="$rel" -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
+		-p NoNewPrivileges=yes -p RuntimeMaxSec=90 \
+		"$rel/.venv/bin/python" -m circuit_sketcher.graph.checkpoint setup
+}
+
 start_worker() {
 	sudo docker compose -p circuit-sketcher -f "$rel/docker-compose.yml" up -d --build sim-worker
 }
@@ -65,15 +76,21 @@ activate() {  # release dir
 	mv -T "$base/current.new" "$base/current"
 	rsync -a --delete "$1/web/dist/" "$base/web/"
 	sudo install -m 0644 "$base/config/Caddyfile" /etc/caddy/Caddyfile
-	sudo install -m 0644 "$base/config/systemd/circuit-sketcher-api.service" /etc/systemd/system/
+	sudo install -m 0644 "$base/config/systemd/circuit-sketcher-api.service" \
+		"$base/config/systemd/circuit-sketcher-backup.service" \
+		"$base/config/systemd/circuit-sketcher-backup.timer" /etc/systemd/system/
+	# Root runs these, so they live where the deploy user cannot edit them.
+	sudo install -d -m 0755 /usr/local/lib/circuit-sketcher
+	sudo install -m 0755 "$base/config/backup.sh" "$base/config/restore.sh" /usr/local/lib/circuit-sketcher/
 	sudo systemctl daemon-reload
 	sudo systemctl enable circuit-sketcher-api >/dev/null 2>&1
+	sudo systemctl enable --now circuit-sketcher-backup.timer >/dev/null 2>&1
 	sudo systemctl reload-or-restart caddy
 	sudo systemctl restart circuit-sketcher-api
 }
 
 smoke() {
-	local site url i
+	local site url i cfg
 	site=$(sudo sed -n 's/^SITE_HOST=//p' /etc/circuit-sketcher/env)
 	url="https://$site"
 	# --resolve: hit Caddy on this host, so the check does not depend on NAT hairpinning.
@@ -83,6 +100,13 @@ smoke() {
 	done
 	curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health" || return 1
 	echo
+	# LIVE_RUNS must stay unset in production (Plan 4 turns it on); a stray value fails the deploy.
+	cfg=$(curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/config") || return 1
+	if [ "$cfg" != '{"live_runs":false}' ]; then
+		echo "config: expected {\"live_runs\":false}, got $cfg" >&2
+		return 1
+	fi
+	echo "config: $cfg"
 	# Every check ends in `|| return 1`: smoke runs under `if !`, where errexit is off.
 	check led_no_resistor.xml LED_NO_RESISTOR || return 1
 	check led_ok.xml '"sim":{"ok":true' || return 1  # the sim worker answers
@@ -104,6 +128,8 @@ prune() {  # keep the newest 3 releases, never the live one
 
 total=$SECONDS
 step "api deps" build_api
+# Before anything is switched: if the tables cannot be made, the live release is untouched.
+step "database setup" setup_db || { echo "database setup failed; nothing was activated" >&2; exit 1; }
 step "sim-worker" start_worker
 step "activate" activate "$rel"
 if ! step "smoke" smoke; then

@@ -1,20 +1,31 @@
 # Installed to /etc/caddy/Caddyfile by deploy.sh. SITE_HOST comes from
-# /etc/circuit-sketcher/env through the caddy.service drop-in bootstrap.sh writes.
+# /etc/circuit-sketcher/caddy.env (SITE_HOST only, copied from the app's env file by bootstrap.sh)
+# through the caddy.service drop-in bootstrap.sh writes. Caddy never sees the app's secrets.
+# The admin endpoint stays on (default localhost:2019): deploy.sh's `systemctl reload-or-restart
+# caddy` runs the package unit's `caddy reload`, which posts the new config to it.
 {$SITE_HOST} {
-	encode zstd gzip
-
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		# Report-only until CircuitJS's needs are known (Plan 3 enforces).
-		Content-Security-Policy-Report-Only "default-src 'self'; frame-ancestors 'self'; img-src 'self' data:"
+		# Enforcing. Built from a scan of the CircuitJS bundle and the web app, then checked in the
+		# browser console on the live site (see README.md):
+		#   style-src 'unsafe-inline': CircuitJS creates <style> elements and sets inline styles.
+		#   no 'unsafe-eval': its expression parser has an eval() method, not the global eval.
+		#   blob: for images, media and workers: CircuitJS uses URL.createObjectURL.
+		#   connect-src 'self' also covers the run and replay SSE streams (same origin).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 	}
 
 	handle /api/* {
-		reverse_proxy 127.0.0.1:8000
+		# flush_interval -1: send every SSE event as it arrives. No encode here: compression
+		# would buffer the stream, and the API's JSON is small.
+		reverse_proxy 127.0.0.1:8000 {
+			flush_interval -1
+		}
 	}
 
 	handle {
+		encode zstd gzip
 		root * /srv/circuit-sketcher/web
 		try_files {path} /index.html
 		file_server

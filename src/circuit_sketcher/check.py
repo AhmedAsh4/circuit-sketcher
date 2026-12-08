@@ -44,13 +44,20 @@ def run_check(xml: str, sim: Callable[[Circuit], SimResult] | None = _default_si
               sim_budget_s: float = 3.0) -> CheckResult:
     """Raises CircuitJSImportError for unreadable input. Sim failures come back in `sim_error`."""
     imported = import_circuitjs(xml)
-    c = imported.circuit
+    return check_circuit(imported.circuit, imported.unsupported_nodes, sim, sim_budget_s)
+
+
+def check_circuit(c: Circuit, unsupported_nodes: frozenset[str] = frozenset(),
+                  sim: Callable[[Circuit], SimResult] | None = _default_sim,
+                  sim_budget_s: float = 3.0) -> CheckResult:
+    """Static rules, then a bounded operating-point sim when there is a source and no error."""
     if not c.components:
         return CheckResult(c, [], False, None)
+
     def rules(op: dict[str, float] | None = None) -> list[Issue]:
         # A pin wired only to an unsupported part is not floating: the warning already covers it.
         return [i for i in check_rules(c, op)
-                if not (i.code == "FLOATING_NODE" and set(i.nodes) <= imported.unsupported_nodes)]
+                if not (i.code == "FLOATING_NODE" and set(i.nodes) <= unsupported_nodes)]
 
     issues = rules()
     has_source = any(x.kind in _SOURCE_KINDS for x in c.components)

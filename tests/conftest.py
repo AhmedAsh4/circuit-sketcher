@@ -1,4 +1,5 @@
 import copy
+import uuid
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,25 @@ ASTABLE = {"schema_version": 1, "components": [
 ]}
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# The owner's shell may hold these for the baseline and the recordings; unit tests must never trace.
+TRACING_VARS = ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING_V2", "LANGSMITH_API_KEY",
+                "LANGCHAIN_API_KEY")
+
+
+@pytest.fixture(autouse=True)
+def no_tracing(request, monkeypatch):
+    """Clear the LangSmith env for every test not marked `network`. langsmith caches env reads, so the
+    cache is cleared on both sides of the test."""
+    if request.node.get_closest_marker("network"):
+        yield
+        return
+    from langsmith import utils
+
+    for name in TRACING_VARS:
+        monkeypatch.delenv(name, raising=False)
+    utils.get_env_var.cache_clear()
+    yield
+    utils.get_env_var.cache_clear()
 
 
 @pytest.fixture
@@ -76,3 +96,31 @@ def fixture_text():
     def _read(name: str) -> str:
         return (FIXTURES / name).read_text(encoding="utf-8")
     return _read
+
+
+@pytest.fixture
+def cfg():
+    """A run config with a fresh thread per test."""
+    return {"configurable": {"thread_id": uuid.uuid4().hex}}
+
+
+@pytest.fixture
+def make_lab():
+    """Build the lab graph on scripted models, an in-memory checkpointer and `ok_sim` by default."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from circuit_sketcher.agents.quickfix import build_quickfix
+    from circuit_sketcher.graph.graph import build_lab_graph, lab_serde
+    from tests.fakes import ScriptedChatModel, ok_sim, proposal_message
+
+    def _make(responses=None, fallback=None, sim=ok_sim, explain=None, checkpointer=None):
+        primary = ScriptedChatModel(responses=[proposal_message()] if responses is None else responses)
+        backup = None if fallback is None else ScriptedChatModel(responses=fallback)
+        return build_lab_graph(quickfix=build_quickfix(primary, backup), explain_model=explain, sim=sim,
+                               checkpointer=checkpointer or InMemorySaver(serde=lab_serde()))
+    return _make
+
+
+@pytest.fixture
+def lab(make_lab):
+    return make_lab()

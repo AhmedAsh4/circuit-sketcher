@@ -1,0 +1,19 @@
+[Unit]
+Description=Circuit Sketcher database backup to the VM disk
+After=postgresql.service
+
+[Service]
+Type=oneshot
+# postgres: pg_dump connects over the local socket with peer auth.
+User=postgres
+Group=postgres
+# /var/lib/circuit-sketcher-backups, created by systemd, owned by postgres, mode 0700, and the
+# only path this unit may write under ProtectSystem=strict. backup.sh reads STATE_DIRECTORY.
+StateDirectory=circuit-sketcher-backups
+StateDirectoryMode=0700
+ExecStart=/usr/bin/bash /usr/local/lib/circuit-sketcher/backup.sh
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

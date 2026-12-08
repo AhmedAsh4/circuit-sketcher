@@ -69,3 +69,35 @@ it('keeps the in-flight result when a later trigger finds the same drawing', asy
   expect(post).toHaveBeenCalledTimes(1)
   expect(results).toEqual([{ ok: 1 }])
 })
+
+it('does nothing while paused and checks again once resumed', async () => {
+  const post = vi.fn(async () => ({}))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: () => {}, onError: () => {}, debounceMs: 0 })
+  loop.pause()
+  loop.trigger(); await vi.advanceTimersByTimeAsync(10)
+  expect(post).not.toHaveBeenCalled()
+  loop.resume(); await vi.advanceTimersByTimeAsync(10)
+  expect(post).toHaveBeenCalledTimes(1)
+})
+
+it('drops a reply that was in flight when it paused, and asks again on resume', async () => {
+  const results: unknown[] = []
+  const post = vi.fn(() => new Promise<unknown>((r) => setTimeout(() => r({ ok: 1 }), 100)))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: (r) => results.push(r), onError: () => {}, debounceMs: 0 })
+  loop.trigger(); await vi.advanceTimersByTimeAsync(10)
+  loop.pause(); await vi.advanceTimersByTimeAsync(500)
+  expect(results).toEqual([])
+  loop.resume(); await vi.advanceTimersByTimeAsync(500)
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(results).toEqual([{ ok: 1 }])
+})
+
+it('resume without a pause does not check', async () => {
+  const post = vi.fn(async () => ({}))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: () => {}, onError: () => {}, debounceMs: 0 })
+  loop.resume(); await vi.advanceTimersByTimeAsync(10)
+  expect(post).not.toHaveBeenCalled()
+})

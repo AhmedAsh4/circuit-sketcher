@@ -16,3 +16,22 @@ aside { width: 22rem; overflow: auto; padding: 1rem; border-left: 1px solid #ddd
 .note { font-size: 0.85rem; color: #555; }
 .snapshot { width: 100%; background: #000; margin-top: 1rem; }
 [role="alert"] { color: #b00; }
+.stage { flex: 1; position: relative; display: flex; min-width: 0; }
+.stage iframe { flex: 1; border: 0; }
+/* Transparent, but it takes the pointer events so the drawing cannot be edited mid-run. */
+.overlay { position: absolute; inset: 0; background: transparent; cursor: not-allowed; }
+.overlay span { display: inline-block; margin: 0.5rem; padding: 0.25rem 0.6rem; background: #fff; border: 1px solid #999; border-radius: 4px; font-size: 0.85rem; }
+.fix { margin-bottom: 0.75rem; padding: 0.4rem 1rem; font-size: 1rem; cursor: pointer; }
+.run { margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #ddd; }
+.badge { margin: 0 0 0.5rem; padding: 0.3rem 0.5rem; background: #eef3ff; border: 1px solid #b8c7ee; border-radius: 4px; font-size: 0.85rem; }
+.runlog { padding-left: 1.2rem; margin: 0.5rem 0; }
+.runlog li.error { color: #b00; }
+.explanation { white-space: pre-wrap; background: #f6f6f6; padding: 0.5rem; border-radius: 4px; }
+.approval { border: 1px solid #999; border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.approval h2 { font-size: 1rem; margin: 0 0 0.4rem; }
+.approval ul { padding-left: 1.2rem; }
+.approval .value { display: block; font-size: 0.85rem; margin-top: 0.2rem; }
+.approval .value input { margin-left: 0.4rem; width: 8rem; }
+.approval .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.approval button { cursor: pointer; }
+.approval button:disabled { cursor: not-allowed; }

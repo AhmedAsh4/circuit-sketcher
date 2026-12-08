@@ -11,10 +11,18 @@ dependencies = [
     "defusedxml>=0.7.1",
     "fastapi>=0.165.0",
     "uvicorn>=0.55.0",
+    "langchain>=1.4.9",
+    "langgraph",
+    "langgraph-checkpoint-postgres",
+    "psycopg[binary]",
+    "langchain-google-genai",
+    "langchain-groq",
+    "langsmith",
+    "networkx",
 ]
 
 [project.optional-dependencies]
-evals = ["langsmith", "networkx", "google-genai"]
+evals = ["google-genai"]
 
 [dependency-groups]
 dev = [
@@ -22,7 +30,8 @@ dev = [
     "circuit-sketcher[evals]",
     "playwright>=1.65.3",
     "pytest-playwright>=0.10.0",
-]  # the tests import networkx and the eval modules
+    "langgraph-cli[inmem]",
+]  # the tests import the eval modules
 
 [build-system]
 requires = ["hatchling"]
@@ -39,5 +48,6 @@ markers = [
     "network: needs internet access or API keys",
     "e2e: needs the CircuitJS build in web/public/circuitjs and a browser",
     "corpus: needs build/cjs-examples from scripts/export_cjs_examples.py",
+    "postgres: needs DATABASE_URL pointing at a throwaway database",
 ]
-addopts = "-m 'not integration and not network and not e2e and not corpus'"
+addopts = "-m 'not integration and not network and not e2e and not corpus and not postgres'"

@@ -23,7 +23,9 @@ export type CheckLoopOptions = {
   debounceMs?: number
 }
 
-export function createCheckLoop(opts: CheckLoopOptions): { trigger(): void; dispose(): void } {
+export type CheckLoop = { trigger(): void; pause(): void; resume(): void; dispose(): void }
+
+export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
   const { exportCircuit, post, onResult, onError, debounceMs = 300 } = opts
   // Counts requests sent, not triggers: a trigger whose drawing is unchanged must not drop the
   // answer already on its way (CircuitJS calls onanalyze more than once per change).
@@ -31,6 +33,7 @@ export function createCheckLoop(opts: CheckLoopOptions): { trigger(): void; disp
   let lastSent: string | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let inFlight: AbortController | null = null
+  let paused = false
 
   async function send() {
     const xml = exportCircuit()
@@ -52,8 +55,22 @@ export function createCheckLoop(opts: CheckLoopOptions): { trigger(): void; disp
 
   return {
     trigger() {
+      if (paused) return
       clearTimeout(timer)
       timer = setTimeout(() => { void send() }, debounceMs)
+    },
+    // While an agent run edits the drawing, no check is sent and no late reply is shown.
+    pause() {
+      paused = true
+      sent++
+      lastSent = null // the dropped reply must be asked for again on resume
+      clearTimeout(timer)
+      inFlight?.abort()
+    },
+    resume() {
+      if (!paused) return
+      paused = false
+      this.trigger()
     },
     dispose() {
       sent++
