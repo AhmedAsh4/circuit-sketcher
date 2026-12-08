@@ -15,6 +15,7 @@ from circuit_sketcher.agents.quickfix import (
     run_quickfix,
 )
 from circuit_sketcher.circuit.schema import Issue
+from circuit_sketcher.circuitjs.xml_import import import_circuitjs
 from circuit_sketcher.graph.state import Proposal
 from tests.fakes import ScriptedChatModel
 
@@ -159,3 +160,46 @@ def test_auth_and_bad_request_errors_are_not_model_busy(led_circuit, make):
     model = ScriptedChatModel(responses=[err])
     with pytest.raises(type(err)):
         run_quickfix(build_quickfix(model, None), led_circuit, [_issue()], None, sim=None)
+
+
+class _RecordingModel(ScriptedChatModel):
+    """A scripted model that keeps every message it is sent, for checking what the prompt carries."""
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        _SEEN.extend(messages)
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+_SEEN: list = []
+
+
+def test_prompt_payload_has_no_geometry(fixture_text):
+    c = import_circuitjs(fixture_text("circuitjs/led_no_resistor.xml")).circuit
+    assert c.layout and c.drawing.wires
+    payload = json.loads(quickfix_prompt(c, [_issue()], None).split("```json\n")[1].split("\n```")[0])
+    assert set(payload["circuit"]) & {"layout", "drawing"} == set()
+
+
+def test_no_message_in_a_full_lab_run_carries_layout_or_drawing(fixture_text, cfg):
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.types import Command
+
+    from circuit_sketcher.graph.graph import build_lab_graph, lab_serde
+    from tests.fakes import FIX_OPS, ok_sim, proposal_message
+
+    _SEEN.clear()
+    check = _tool_call("check_edits", {"ops": FIX_OPS}, "c1")
+    model = _RecordingModel(responses=[check, proposal_message()])
+    lab = build_lab_graph(quickfix=build_quickfix(model, None), explain_model=None, sim=ok_sim,
+                          checkpointer=InMemorySaver(serde=lab_serde()))
+    xml = fixture_text("circuitjs/led_no_resistor.xml")
+    first = lab.invoke({"circuitjs": xml, "request": "fix"}, cfg)
+    assert first["__interrupt__"]
+    out = lab.invoke(Command(resume={"type": "approve"}), cfg)
+    assert out["outcome"] == "Fixed and checked by simulation."
+    assert model.calls == 2
+    assert any(m.type == "tool" for m in _SEEN), "the check_edits result never reached the model"
+    for m in _SEEN:
+        text = json.dumps(m.model_dump(), default=str)
+        assert '"layout"' not in text and '\\"layout\\"' not in text
+        assert '"drawing"' not in text and '\\"drawing\\"' not in text

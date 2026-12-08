@@ -13,7 +13,7 @@ from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 from pydantic import ValidationError
 
-from ..circuit.schema import Box, Circuit
+from ..circuit.schema import Box, Circuit, Drawing
 from .geometry import posts
 
 MAX_BYTES = 200_000
@@ -220,13 +220,17 @@ def import_circuitjs(xml: str) -> ImportResult:
     elements = [_element(node) for node in _parse(xml) if node.tag not in NOT_DRAWN_TAGS]
     groups = _Groups()
     ground_posts: set[Post] = set()
+    wire_boxes: list[Box] = []
+    ground_boxes: list[Box] = []
     parts: list[_Part] = []
     unsupported: list[tuple[str, tuple[Post, Post]]] = []
     for e in elements:
         if e.tag == TAG_WIRE:
             groups.union(e.a, e.b)
+            wire_boxes.append(e.box)
         elif e.tag == TAG_GROUND:
             ground_posts.add(e.a)
+            ground_boxes.append(e.box)
         elif (found := _parts(e)) is not None:
             parts.extend(found)
         else:
@@ -265,6 +269,7 @@ def import_circuitjs(xml: str) -> ImportResult:
         layout[cid] = part.box
     try:
         circuit = Circuit(schema_version=1, components=components, layout=layout, hidden=hidden,
+                          drawing=Drawing(wires=wire_boxes, grounds=ground_boxes),
                           unsupported=[label for label, _ in unsupported])
     except ValidationError as err:
         raise CircuitJSImportError(f"circuit has a value this tool cannot use: {err.errors()[0]['msg']}") from None
