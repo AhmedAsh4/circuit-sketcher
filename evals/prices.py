@@ -7,10 +7,15 @@ the source URL and the date fetched in a comment above it, as in:
     # https://example.com/pricing, fetched 2026-12-07
     "model-name": (0.10, 0.40),
 
-It is empty until QUICKFIX_MODEL and FALLBACK_MODEL are chosen.
+Prices are the paid Standard tier; the benchmark runs on the free tier, so these are list-price equivalents.
 """
 
-PRICES_PER_MTOK: dict[str, tuple[float, float]] = {}
+PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    # https://ai.google.dev/gemini-api/docs/pricing (Standard tab), fetched 2026-12-08
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    # https://console.groq.com/docs/model/qwen/qwen3.8-27b, fetched 2026-12-08
+    "qwen/qwen3.8-27b": (0.80, 4.00),
+}
 
 TOKENS_PER_MTOK = 1_000_000
 
