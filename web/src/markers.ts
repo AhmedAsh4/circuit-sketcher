@@ -1,5 +1,5 @@
 import type { Issue } from './checkLoop'
-import { TOKEN_HEX } from './circuitjs'
+import { TOKEN_HEX } from './tokens'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 

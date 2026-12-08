@@ -1,27 +1,7 @@
 // The CircuitJS iframe API, as far as Circuit Sketcher uses it (see docs/spikes/circuitjs-api.md).
 import plexSans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url'
 import plexSans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url'
-
-// Tokens from styles/tokens.css, converted once from OKLCH to sRGB hex for places CSS cannot
-// reach: the CircuitJS URL and the snapshot SVG (an <img>, so page variables do not apply).
-export const TOKEN_HEX = {
-  ink: '#0d3970', // --color-ink
-  pencil: '#a50002', // --color-pencil
-  success: '#21763c', // --color-success
-  error: '#be2323', // --color-error
-  select: '#0073cf', // --color-select
-  current: '#e2e9ee', // --color-paper-3
-} as const
-
-// CircuitJS accepts only #rrggbb here: any other string keeps the text but leaves red, green
-// and blue at 0, so every wire would draw black (Color.ts in the pinned source).
-export const CJS_COLORS = {
-  neutralColor: TOKEN_HEX.ink, // wires near 0 V, which is most of a drawing
-  positiveColor: TOKEN_HEX.success,
-  negativeColor: TOKEN_HEX.error,
-  selectColor: TOKEN_HEX.select,
-  currentColor: TOKEN_HEX.current,
-} as const
+import { CJS_COLORS } from './tokens'
 
 // An empty `cct` start circuit stops CircuitJS loading its default example after ours.
 export function circuitjsUrl(entry: string): string {

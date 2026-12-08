@@ -24,6 +24,7 @@
   --color-grid:    oklch(35% 0.105 256 / 0.06); --color-grid-2: oklch(35% 0.105 256 / 0.14);
   --color-pencil:  oklch(45% 0.19 28);      /* errors, flagged parts, the "before" value */
   --color-select:  oklch(55% 0.17 250);     /* CircuitJS selection only */
+  --color-volt-negative: oklch(45% 0.05 55); /* CircuitJS negative-voltage wires; brownline's muted ink, never red */
   --color-accent: var(--color-ink); --color-accent-ink: var(--color-paper); --color-focus: var(--color-ink);
 
   --font-display: "Chakra Petch", ui-sans-serif, sans-serif; --font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;

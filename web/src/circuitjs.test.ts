@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { describe, expect, it } from 'vitest'
-import { CJS_COLORS, circuitjsUrl, skinCircuitJS, snapshotSvg, waitForSim, type Sim } from './circuitjs'
+import { circuitjsUrl, skinCircuitJS, snapshotSvg, waitForSim, type Sim } from './circuitjs'
+import { CJS_COLORS } from './tokens'
 
 function fakeSim(): Sim {
   return {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it } from 'vitest'
 import type { Issue } from './checkLoop'
-import { TOKEN_HEX } from './circuitjs'
+import { TOKEN_HEX } from './tokens'
 import { addMarkers } from './markers'
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(-9,-40)"><path d="M 96 224 L 96 177"/></g></svg>'
