@@ -1,15 +1,16 @@
-"""HTTP API: POST /api/check, POST /api/preview, GET /api/health, the live run routes from runs.py and replays.py."""
+"""HTTP API: POST /api/check, POST /api/preview, GET /api/health, auth, live run routes, and replays."""
 import contextlib
 import json
 import os
-import time
 from collections.abc import AsyncIterator
-
 from typing import Annotated
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
 from pydantic import Field, TypeAdapter
 
 from ..agents.models import fallback_model, primary_model
@@ -18,58 +19,56 @@ from ..check import _default_sim, run_check
 from ..circuit.edits import EditError, EditOp, apply_edits
 from ..circuitjs.xml_export import export_circuitjs
 from ..circuitjs.xml_import import MAX_BYTES, CircuitJSImportError, import_circuitjs
-from ..graph.checkpoint import open_checkpointer
-from ..graph.graph import build_lab_graph
+from ..graph.checkpoint import open_pool
+from ..graph.graph import build_lab_graph, lab_serde
+from .auth import load_oauth_config, router as auth_router
+from .limits import RateLimiter
 from .replays import load_replays, router as replays_router
-from .runs import config_router, live_runs, router as runs_router
+from .runs import live_runs, router as runs_router
+from .store import InMemoryAuthStore, PostgresAuthStore
 
 SIM = _default_sim  # tests set this to None so they never reach the worker
-_MAX_CLIENTS = 10_000
 TOO_MANY = "Too many checks at once. Wait a moment and try again."
 MAX_PREVIEW_OPS = 6  # a Proposal holds at most six ops, so a preview never needs more
 _OPS = TypeAdapter(Annotated[list[EditOp], Field(max_length=MAX_PREVIEW_OPS)])
 
 
-class RateLimiter:
-    """Token bucket per key: `rate` requests per second, up to `burst` at once."""
-
-    # ponytail: in-process on purpose. The VM runs one uvicorn worker, so one bucket map is the
-    # whole limit, and stock Caddy has no rate limiter (it needs a third-party module).
-    # Revisit with a second worker or process.
-    def __init__(self, rate: float = 4.0, burst: int = 8) -> None:
-        self.rate, self.burst = rate, burst
-        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last time)
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        now = time.monotonic() if now is None else now
-        if len(self._buckets) > _MAX_CLIENTS:
-            # ponytail: drop every bucket that has refilled; an LRU if this ever runs hot
-            self._buckets = {k: v for k, v in self._buckets.items()
-                             if v[0] + (now - v[1]) * self.rate < self.burst}
-        tokens, last = self._buckets.get(key, (self.burst, now))
-        tokens = min(self.burst, tokens + (now - last) * self.rate)
-        allowed = tokens >= 1
-        self._buckets[key] = (tokens - 1 if allowed else tokens, now)
-        return allowed
-
-
 @contextlib.asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """With LIVE_RUNS=1, open the checkpointer and build the lab graph once. Otherwise build nothing."""
+    """Validate OAuth config, and with LIVE_RUNS=1 open the shared pool/store and build the lab graph."""
+    load_oauth_config(os.environ)
     if not live_runs():
         yield
         return
-    with open_checkpointer(os.environ.get("DATABASE_URL", "")) as saver:
-        app.state.lab = build_lab_graph(quickfix=build_quickfix(primary_model(), fallback_model()),
-                                        explain_model=primary_model(), sim=SIM, checkpointer=saver)
+    quickfix = build_quickfix(primary_model(), fallback_model())
+    explain = primary_model()
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if db_url:
+        with open_pool(db_url) as pool:
+            saver = PostgresSaver(pool, serde=lab_serde())
+            app.state.auth_store = PostgresAuthStore(pool)
+            app.state.lab = build_lab_graph(quickfix=quickfix, explain_model=explain, sim=SIM, checkpointer=saver)
+            try:
+                yield
+            finally:
+                app.state.lab = None
+                app.state.auth_store = InMemoryAuthStore()
+    else:
+        saver = InMemorySaver(serde=lab_serde())
+        app.state.auth_store = InMemoryAuthStore()
+        app.state.lab = build_lab_graph(quickfix=quickfix, explain_model=explain, sim=SIM, checkpointer=saver)
         try:
             yield
         finally:
             app.state.lab = None
+            app.state.auth_store = InMemoryAuthStore()
 
 
 app = FastAPI(title="Circuit Sketcher", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 app.state.limiter = RateLimiter()
+app.state.auth_limiter = RateLimiter(rate=0.5, burst=10)
+app.state.auth_store = InMemoryAuthStore()
+app.state.oauth_http = httpx.Client(timeout=10.0, follow_redirects=False)
 app.state.lab = None  # the lab graph; set by the lifespan, or by tests
 app.state.replays = load_replays()  # recorded runs, read once; tests replace this
 
@@ -161,6 +160,6 @@ async def preview(request: Request) -> JSONResponse:
     return JSONResponse({"circuitjs": drawn})
 
 
-app.include_router(config_router)
+app.include_router(auth_router)
 app.include_router(runs_router)
 app.include_router(replays_router)

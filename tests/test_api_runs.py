@@ -156,7 +156,7 @@ def test_deeply_nested_body_is_422_not_500(client, fixture_text):
 def test_without_live_runs_every_thread_route_is_403(monkeypatch, make_lab):
     monkeypatch.delenv("LIVE_RUNS", raising=False)
     client = _install(monkeypatch, make_lab())
-    assert client.get("/api/config").json() == {"live_runs": False}
+    assert client.get("/api/config").json() == {"live_runs": False, "providers": []}
     tid = "0" * 32
     for resp in (client.post("/api/threads"), client.get(f"/api/threads/{tid}"),
                  client.post(f"/api/threads/{tid}/runs", json={}),
@@ -165,7 +165,7 @@ def test_without_live_runs_every_thread_route_is_403(monkeypatch, make_lab):
 
 
 def test_config_reports_live_runs(client):
-    assert client.get("/api/config").json() == {"live_runs": True}
+    assert client.get("/api/config").json() == {"live_runs": True, "providers": []}
 
 
 def test_explain_text_streams_once(monkeypatch, make_lab, fixture_text):

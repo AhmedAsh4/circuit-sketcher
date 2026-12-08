@@ -195,3 +195,7 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-09: Plan 4 final scope. This plan supersedes Section 13 weeks 4 to 9 and `v2.0` of `docs/superpowers/specs/2026-12-01-circuit-sketcher-design.md`; the non-goals of spec `2026-12-08-auth-quotas-live-runs-design.md` Section 2 are cut, not deferred.
 - 2026-12-09: The 2026-12-03 "About opens in the side panel, no router" ruling is superseded by Vite multi-page static HTML (`/about`, `/contact`, `/privacy`, `/terms`, `/cookies`, `/404.html`, `/500.html`, `/maintenance.html`), still with zero client-side router.
 - 2026-12-09: The 2026-12-07 `_LOCKS` ruling is superseded by the Postgres active-run lease on `threads` (`active_run_id`, `lease_expires_at`), replaced in Task 3.
+- 2026-12-09: `load_oauth_config` refuses `LIVE_RUNS=1` with an `https://` `PUBLIC_ORIGIN` when `DATABASE_URL` is unset, because in-memory auth state is for local development and tests only, never production.
+- 2026-12-09: `app.state.auth_limiter` uses `RateLimiter(rate=0.5, burst=10)` per client IP on `/api/auth/login/*` and `/api/auth/callback/*`.
+- 2026-12-09: `load_oauth_config(os.environ)` is read per request (like `live_runs()`) and validated once in `_lifespan` so misconfigured env stops startup and test monkeypatches take effect immediately.
+- 2026-12-09: Invalid or non-positive `USER_DAILY_RUNS` / `GLOBAL_DAILY_RUNS` env values log a warning and fall back to the defaults `(10, 100)` instead of crashing or allowing unbounded runs.

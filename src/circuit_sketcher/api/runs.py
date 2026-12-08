@@ -20,6 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..circuit.edits import EditError, apply_edits
 from ..graph.state import Decision, EditDecision
+from .session import live_runs
 from .sse import OOPS, graph_events
 
 logger = logging.getLogger(__name__)
@@ -43,10 +44,6 @@ _DONE = object()
 _LOCKS: dict[str, threading.Lock] = {}
 
 
-def live_runs() -> bool:
-    return os.environ.get("LIVE_RUNS") == "1"
-
-
 def _require_live() -> None:
     if not live_runs():
         raise HTTPException(403, FORBIDDEN)
@@ -65,13 +62,7 @@ def _lab(request: Request):
     return lab
 
 
-config_router = APIRouter()
 router = APIRouter(prefix="/api/threads", dependencies=[Depends(_require_live)])
-
-
-@config_router.get("/api/config")
-def get_config() -> dict:
-    return {"live_runs": live_runs()}
 
 
 def _run_config(thread_id: str) -> dict:
