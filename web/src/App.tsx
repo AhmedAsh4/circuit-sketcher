@@ -8,6 +8,7 @@ import { addMarkers } from './markers'
 import { touchedParts } from './opText'
 import { ProofPanel } from './ProofPanel'
 import { TopBar } from './TopBar'
+import { useFrameFocus } from './useFrameFocus'
 import { SIGN_IN_NOTICE, useRun } from './useRun'
 import './app.css'
 
@@ -20,6 +21,7 @@ type Proof = { before: CheckResponse | null; after: CheckResponse; touched: stri
 
 export default function App() {
   const iframe = useRef<HTMLIFrameElement>(null)
+  useFrameFocus(iframe)
   const loop = useRef<CheckLoop | null>(null)
   // The drawing as CircuitJS exports it once the example has loaded; a different export means the user edited.
   const lastExport = useRef<string | null>(null)

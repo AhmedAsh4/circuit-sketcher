@@ -1,3 +1,5 @@
+/* Hallmark · partial of app.css: resets and document rules only; the stamp, critique line and the other waivers are in app.css · v2.0.0 */
+/* Hallmark · waive 26b · the base rules style no control state, controls are styled in app.css · this partial holds resets and document rules only, every button, input and link state (hover, active, disabled, focus-visible) is authored in app.css */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-3xl); }
