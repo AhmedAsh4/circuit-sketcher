@@ -1,7 +1,8 @@
 """Export a Circuit as CircuitJS XML.
 
-Parts with a layout box keep it; parts without one are placed on a grid. Each node's posts
-are joined by wires in (x, y) order, and ground gets one ground symbol. Hidden components and
+Parts with a layout box keep it; parts without one are placed on a grid. Drawn wires and ground
+symbols that still fit the circuit are kept as they are (`route.kept`); the rest of each node is
+joined by horizontal and vertical wires, and each ground group without a symbol gets one. Hidden components and
 `unsupported` entries are not drawn. A source that only powers op-amp supply pins is folded
 into the op-amp's `ma` / `mi` rails instead of being drawn, since CircuitJS op-amps have no
 supply pins.
@@ -10,6 +11,7 @@ from collections import defaultdict
 from xml.etree.ElementTree import Element, SubElement, indent, tostring
 
 from ..circuit.schema import Box, Circuit, Component
+from . import route
 from .geometry import posts
 from .xml_import import (
     ATTR_BIAS, ATTR_SWITCH_POSITION, BJT_NPN, GROUND, SWITCH_CLOSED_POSITION, TAG_BJT, TAG_CAPACITOR,
@@ -31,7 +33,6 @@ _MULTI_PIN = {"npn": (TAG_BJT, 32), "pnp": (TAG_BJT, 32), "opamp": (TAG_OPAMP, 6
 _OPAMP_SUPPLY_PINS = ("vcc", "vee")
 
 _GRID_ORIGIN, _GRID_STEP, _TWO_PIN_HEIGHT, _COLUMNS = 96, 128, 128, 8
-_GROUND_DROP = 32
 _AC_DEFAULT_FREQ = 1000.0
 _OPAMP_DEFAULT_RAILS = (15.0, -15.0)
 _DEFAULT_BETA = 100.0
@@ -151,25 +152,34 @@ def export_circuitjs(c: Circuit) -> str:
         if x.kind not in _TWO_PIN and x.kind not in _MULTI_PIN:
             raise ValueError(f"{x.id}: a {x.kind} cannot be exported to CircuitJS")
     boxes = _place(c, drawn)
+    wires, grounds = route.kept(c.drawing, _post_nodes(c, [x for x in drawn if x.id in c.layout], boxes))
+    post_node = _post_nodes(c, drawn, boxes)
+    nets = route.wire_nets(wires, post_node)
+    bodies = [tuple(_pin_posts(x, boxes[x.id]).values()) for x in drawn]
+    blocked = route.Blocked(post_node, nets, bodies, [((g.x1, g.y1), (g.x2, g.y2)) for g in grounds])
+    new_wires = [w for node in sorted(set(post_node.values()) - {GROUND})
+                 for w in route.connect(route.node_groups(node, post_node, nets), node, blocked)]
+    new_grounds = route.new_grounds(post_node, nets, grounds, blocked)
+
     root = Element("cir", HEADER)
-    owner: dict[Post, str] = {}
-    node_posts: dict[str, set[Post]] = defaultdict(set)
     for x in drawn:
-        box = boxes[x.id]
         tag = _TWO_PIN[x.kind][0] if x.kind in _TWO_PIN else _MULTI_PIN[x.kind][0]
         attrs, flags = _attrs(c, x)
-        SubElement(root, tag, {"x": _xy(box), "f": flags, **attrs})
-        for pin, post in _pin_posts(x, box).items():
+        SubElement(root, tag, {"x": _xy(boxes[x.id]), "f": flags, **attrs})
+    for box in (*wires, *new_wires):
+        SubElement(root, TAG_WIRE, {"x": _xy(box), "f": "0"})
+    for box in (*grounds, *new_grounds):
+        SubElement(root, TAG_GROUND, {"x": _xy(box), "f": "0"})
+    indent(root)
+    return tostring(root, encoding="unicode")
+
+
+def _post_nodes(c: Circuit, parts: list[Component], boxes: dict[str, Box]) -> dict[Post, str]:
+    """Post to node for `parts`. Raises ValueError when two nodes share a post."""
+    owner: dict[Post, str] = {}
+    for x in parts:
+        for pin, post in _pin_posts(x, boxes[x.id]).items():
             node = x.pins[pin]
             if owner.setdefault(post, node) != node:
                 raise ValueError(f"layout puts nodes {owner[post]} and {node} on the same point {post}")
-            node_posts[node].add(post)
-    for node in sorted(node_posts):
-        points = sorted(node_posts[node])
-        for (ax, ay), (bx, by) in zip(points, points[1:]):
-            SubElement(root, TAG_WIRE, {"x": f"{ax} {ay} {bx} {by}", "f": "0"})
-        if node == GROUND:
-            gx, gy = points[0]
-            SubElement(root, TAG_GROUND, {"x": f"{gx} {gy} {gx} {gy + _GROUND_DROP}", "f": "0"})
-    indent(root)
-    return tostring(root, encoding="unicode")
+    return owner
