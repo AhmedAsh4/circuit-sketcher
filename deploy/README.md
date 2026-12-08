@@ -107,7 +107,7 @@ Drill: restore the newest dump into a scratch database and compare its checkpoin
 with the live database:
 
 ```
-sudo /usr/local/lib/circuit-sketcher/restore.sh "$(sudo ls -1d /var/lib/circuit-sketcher-backups/circuit-*.dump.gz | tail -n1)" circuit_restore
+sudo /usr/local/lib/circuit-sketcher/restore.sh "$(sudo sh -c 'ls -1 /var/lib/circuit-sketcher-backups/circuit-*.dump.gz | tail -n1')" circuit_restore
 for t in checkpoints checkpoint_blobs checkpoint_writes; do echo "$t live: $(sudo runuser -u postgres -- psql -X -q -t -A -d circuit -c "SELECT count(*) FROM $t")"; done
 sudo runuser -u postgres -- dropdb circuit_restore
 ```

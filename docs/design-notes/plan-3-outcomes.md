@@ -12,9 +12,9 @@ Plan: [2026-12-03-plan-3-quickfix-agent.md](../superpowers/plans/2026-12-03-plan
 | `-m e2e` | met with a flake | 9 passed on retry; `test_live_run_fixes_the_led` hit its 60 s proposal timeout on 2 of 3 tries while the free-tier quota was drained by the benchmark and Studio, then passed in 15 s |
 | `npm --prefix web test` | met | 45 passed in 8 files |
 | `network` live tests with keys | met with the same flake | the live smoke passed on both models; the live e2e is the flaky test above |
-| Spec week 3 exit on the public URL | not done | needs the VM deploy (Task 10 steps 2 to 8), waiting on the owner |
+| Spec week 3 exit on the public URL | met | deployed 2026-12-08: public `test_live_check` and `test_replay` pass, no CSP violations during the replay, `POST /api/threads` answers 403 with the sign-in text |
 | E1 arm 1 baseline in [benchmark.md](benchmark.md) with an experiment link | met | fault_fixed 0.83 (24/29), rerun 0.77 (23/30) |
-| Restart test on Postgres, backup restored in a drill | half | restart test passes locally; the backup drill runs on the VM |
+| Restart test on Postgres, backup restored in a drill | met | restart test passes locally; on the VM a backup was restored into `circuit_restore` with counts equal to live (details in [deploy-baseline.md](deploy-baseline.md)) |
 | Studio screenshots of the interrupt and a fork in `img/` | met | [studio-interrupt.jpg](img/studio-interrupt.jpg): `led_no_resistor` paused at `approve` with the proposal (add R1 360 ohm, reconnect D1); [studio-fork.jpg](img/studio-fork.jpg): fork 2 of 2 from the checkpoint before `apply_edits`, rerun ends "Fixed and checked by simulation." |
 | Branch ready for review, nothing pushed | met | final review fixes in `17c1d7a`; nothing pushed |
 
@@ -48,9 +48,10 @@ The gap between the runs is within free-tier rate-limit noise. Details and the t
 - **`MODEL_CALL_LIMIT=6` can run out** on LED cases where the simulator flags over-current on the first resistor values. Pinned by the plan; left as is.
 - **Parked from the final review** (rulings in the ledger): the explanation no longer streams token by token; `tests/test_live_env.py` can leak `QUICKFIX_MODEL` into later tests.
 - **Studio's resume box sent an empty string** instead of the typed `{"type": "approve"}`, and the failed `approve` kept that value, so the thread could not be resumed again. The screenshots use a second thread approved through the dev server API (`command.resume`). The app's own approval path is unaffected.
+- **Backups live on the VM disk** (ruling 2026-12-08: the OCI account is pay-as-you-go and nothing may be billed), so they do not survive a lost VM.
 - **Minor review findings deferred per task** are listed in the SDD ledger (`.superpowers/sdd/2026-12-03-plan-3-quickfix-agent/progress.md`).
 
 ## Left for the owner
 
-1. Approve the VM steps: OCI bucket and PAR URL, env keys, bootstrap rerun, deploy, public e2e, backup drill, nmap check.
+1. Add the model and LangSmith keys to `/etc/circuit-sketcher/env` on the VM (README step 7). Nothing in Plan 3 needs them while `LIVE_RUNS` is off; Plan 4 does.
 2. Then merge as `merge: plan 3 quickfix-agent`.
