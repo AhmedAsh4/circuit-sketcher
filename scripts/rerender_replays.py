@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from pydantic import TypeAdapter
 
 from circuit_sketcher.api.replays import REPLAYS_DIR
-from circuit_sketcher.circuit.edits import apply_edits
+from circuit_sketcher.circuit.edits import EditOp, apply_edits
 from circuit_sketcher.circuit.schema import Circuit
 from circuit_sketcher.circuitjs.xml_export import export_circuitjs
 from circuit_sketcher.circuitjs.xml_import import import_circuitjs
@@ -23,15 +23,13 @@ from scripts.record_replay import GALLERY_DIR, NotRecordable, require_clean, req
 _DECISION = TypeAdapter(Decision)
 
 
-def canvas_circuits(replay: dict, gallery_xml: str) -> Iterator[tuple[int, Circuit]]:
-    """`(event index, circuit)` for each `canvas_update`: the circuit the run's approved ops produce.
+def _approved_batches(replay: dict) -> Iterator[tuple[int, list[EditOp]]]:
+    """`(event index, ops)` for each `canvas_update`: the ops the run's decision approved just before it.
 
-    Raises ValueError for a canvas_update with no decision before it, and EditError when an op does
-    not apply (the recording and the code disagree).
+    Raises ValueError for a canvas_update with no decision before it.
     """
-    current = import_circuitjs(gallery_xml).circuit
     proposed: Proposal | None = None
-    pending: list | None = None
+    pending: list[EditOp] | None = None
     for index, event in enumerate(replay["events"]):
         if event["event"] == "approval":
             proposed, pending = Proposal.model_validate(event["data"]["proposal"]), None
@@ -48,9 +46,32 @@ def canvas_circuits(replay: dict, gallery_xml: str) -> Iterator[tuple[int, Circu
         elif event["event"] == "canvas_update":
             if pending is None:
                 raise ValueError(f"event {index}: a canvas_update with no decision before it")
-            current = apply_edits(current, pending)
+            yield index, pending
             pending = None
-            yield index, current
+
+
+def canvas_ops(replay: dict) -> Iterator[tuple[int, list[EditOp]]]:
+    """`(event index, ops)` for each `canvas_update`: every op approved so far, in order.
+
+    Applied to the gallery circuit the run started from, these give that canvas_update's circuit, which
+    is what POST /api/preview does for the same ops.
+    """
+    so_far: list[EditOp] = []
+    for index, batch in _approved_batches(replay):
+        so_far = [*so_far, *batch]
+        yield index, so_far
+
+
+def canvas_circuits(replay: dict, gallery_xml: str) -> Iterator[tuple[int, Circuit]]:
+    """`(event index, circuit)` for each `canvas_update`: the circuit the run's approved ops produce.
+
+    Raises ValueError for a canvas_update with no decision before it, and EditError when an op does
+    not apply (the recording and the code disagree).
+    """
+    current = import_circuitjs(gallery_xml).circuit
+    for index, batch in _approved_batches(replay):
+        current = apply_edits(current, batch)
+        yield index, current
 
 
 def rerender(replay: dict, gallery_xml: str) -> dict:

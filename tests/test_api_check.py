@@ -38,7 +38,7 @@ def test_check_shape(client, fixture_text):
     r = post(client, fixture_text("circuitjs/led_no_resistor.xml"))
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"circuit", "issues", "sim"}
+    assert set(body) == {"circuit", "issues", "sim", "measurements"}
     assert body["sim"] == {"ok": False, "error": None}
     assert [i["code"] for i in body["issues"]] == ["LED_NO_RESISTOR"]
     issue = body["issues"][0]
@@ -117,3 +117,117 @@ def test_forwarded_header_from_untrusted_client_is_ignored(monkeypatch, fixture_
     xml = fixture_text("circuitjs/led_ok.xml")
     assert _burst(untrusted, xml, "203.0.113.1") == [200] * 8 + [429]
     assert _burst(untrusted, xml, "203.0.113.2") == [429] * 9  # same peer, same bucket
+
+
+# --- measurements in /api/check ------------------------------------------------------------
+
+def _led_sim(c):
+    """A sim that reports the operating point a 9 V, 470 ohm, red LED circuit settles at."""
+    from circuit_sketcher.sim.parse import SimResult
+    return SimResult(op={"v(n1)": 9.0, "v(n2)": 2.05, "@d_d1[id]": 0.0148}, ac=None, tran=None)
+
+
+def _gallery(name):
+    from scripts.record_replay import GALLERY_DIR
+    return (GALLERY_DIR / f"{name}.xml").read_text(encoding="utf-8")
+
+
+def test_check_returns_measurements_from_the_sim(client, monkeypatch):
+    monkeypatch.setattr(app_module, "SIM", _led_sim)
+    body = post(client, _gallery("led_ok")).json()
+    assert body["sim"] == {"ok": True, "error": None}
+    by_component = {m["component"]: m for m in body["measurements"]}
+    assert by_component["D1"] == {"component": "D1", "quantity": "current", "value": 0.0148, "unit": "A", "limit": 0.02}
+    assert by_component["R1"]["quantity"] == "power" and by_component["R1"]["limit"] is None
+
+
+def test_check_measurements_are_empty_when_the_sim_is_off(client):
+    assert post(client, _gallery("led_ok")).json()["measurements"] == []
+
+
+def test_check_measurements_hold_only_what_the_sim_returned(client, monkeypatch):
+    from tests.fakes import ok_sim
+    monkeypatch.setattr(app_module, "SIM", ok_sim)  # an empty operating point
+    assert post(client, _gallery("led_ok")).json()["measurements"] == []
+
+
+# --- POST /api/preview ---------------------------------------------------------------------
+
+def preview(client, xml, ops):
+    return client.post("/api/preview", json={"circuitjs": xml, "ops": ops})
+
+
+def _replay_ops():
+    """(replay name, event index, wire form of every op approved up to that canvas_update)."""
+    import json
+
+    from circuit_sketcher.api.replays import REPLAYS_DIR
+    from scripts import rerender_replays
+    for path in sorted(REPLAYS_DIR.glob("*.json")):
+        replay = json.loads(path.read_text(encoding="utf-8"))
+        for index, ops in rerender_replays.canvas_ops(replay):
+            yield path.stem, replay, index, [op.model_dump(mode="json") for op in ops]
+
+
+@pytest.mark.parametrize("name", ["led_no_resistor", "opamp_floating_input"])
+def test_preview_of_a_replays_approved_ops_is_its_canvas_update(client, name):
+    seen = 0
+    for stem, replay, index, ops in _replay_ops():
+        if stem != name:
+            continue
+        r = preview(client, _gallery(replay["gallery_id"]), ops)
+        assert r.status_code == 200 and set(r.json()) == {"circuitjs"}
+        assert r.json()["circuitjs"] == replay["events"][index]["data"]["circuitjs"]
+        seen += 1
+    assert seen
+
+
+def test_preview_with_no_ops_is_the_drawing_exported(client):
+    from circuit_sketcher.circuitjs.xml_export import export_circuitjs
+    from circuit_sketcher.circuitjs.xml_import import import_circuitjs
+    xml = _gallery("led_ok")
+    assert preview(client, xml, []).json()["circuitjs"] == export_circuitjs(import_circuitjs(xml).circuit)
+
+
+def test_preview_op_that_fails_is_422_with_the_reason(client):
+    op = {"op": "reconnect_pin", "component": "R9", "pin": "a", "node": "n1"}
+    r = preview(client, _gallery("led_ok"), [op])
+    assert r.status_code == 422 and r.json() == {"detail": "no component R9 in the circuit"}
+
+
+def test_preview_unreadable_xml_is_400(client):
+    r = preview(client, "<html/>", [])
+    assert r.status_code == 400 and r.json() == {"detail": "not a CircuitJS circuit"}
+
+
+def test_preview_too_large_is_413(client):
+    r = client.post("/api/preview", content=b"x" * (MAX_BYTES + 1), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+@pytest.mark.parametrize("body", [b"not json", b"[]", b"{}", json.dumps({"circuitjs": 5, "ops": []}).encode(),
+                                  json.dumps({"circuitjs": "<cir/>"}).encode(),
+                                  json.dumps({"circuitjs": "<cir/>", "ops": [{"op": "explode"}]}).encode(),
+                                  json.dumps({"circuitjs": "<cir/>", "ops": {}}).encode()])
+def test_preview_bad_body_is_422(client, body):
+    r = client.post("/api/preview", content=body, headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+
+def test_preview_caps_the_number_of_ops(client):
+    op = {"op": "set_param", "component": "R1", "param": "r", "value": 100}
+    assert preview(client, _gallery("led_ok"), [op] * 7).status_code == 422
+    assert preview(client, _gallery("led_ok"), [op] * 6).status_code == 200
+
+
+def test_preview_shares_the_check_rate_limit(client):
+    xml = _gallery("led_ok")
+    codes = [preview(client, xml, []).status_code for _ in range(9)]
+    assert codes[:8] == [200] * 8 and codes[8] == 429
+
+
+def test_preview_never_calls_the_sim_or_a_model(client, monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("preview must not simulate")
+    monkeypatch.setattr(app_module, "SIM", boom)
+    assert preview(client, _gallery("led_ok"), []).status_code == 200
