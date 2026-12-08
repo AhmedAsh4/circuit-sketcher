@@ -154,6 +154,7 @@ def export_circuitjs(c: Circuit) -> str:
     boxes = _place(c, drawn)
     wires, grounds = route.kept(c.drawing, _post_nodes(c, [x for x in drawn if x.id in c.layout], boxes))
     post_node = _post_nodes(c, drawn, boxes)
+    route.check_grounds(grounds, post_node)
     nets = route.wire_nets(wires, post_node)
     bodies = [tuple(_pin_posts(x, boxes[x.id]).values()) for x in drawn]
     blocked = route.Blocked(post_node, nets, bodies, [((g.x1, g.y1), (g.x2, g.y2)) for g in grounds])

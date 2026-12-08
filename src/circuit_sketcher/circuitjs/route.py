@@ -98,6 +98,14 @@ def kept(drawing: Drawing, post_node: dict[Point, str]) -> tuple[list[Box], list
     return [drawing.wires[i] for i in sorted(keep)], grounds
 
 
+def check_grounds(grounds: list[Box], post_node: dict[Point, str]) -> None:
+    """Raise ValueError when a kept ground symbol sits on a post of a node other than ground."""
+    for g in grounds:
+        node = post_node.get((g.x1, g.y1), GROUND)
+        if node != GROUND:
+            raise ValueError(f"layout puts a part post of node {node} on a ground symbol at {(g.x1, g.y1)}")
+
+
 def wire_nets(wires: list[Box], post_node: dict[Point, str]) -> list[tuple[str, list[Segment]]]:
     """Each net of `wires` with the node of the posts it touches. Raises ValueError for a net on two nodes."""
     segs = [_seg(b) for b in wires]
@@ -211,17 +219,21 @@ class Blocked:
         x, y = pt
         return x.denominator == 1 and y.denominator == 1 and self._own((int(x), int(y)), node)
 
+    def joins(self, s: Segment, node: str) -> bool:
+        """True when `s` could join `node` to another node in CircuitJS, or cut a post off mid-wire."""
+        for p, owners in self.points.items():
+            if owners - {node} and _on(p, s):
+                return True
+        if any(_inside(p, s) for p in self.posts):
+            return True
+        return any(owner != node and (_overlap(s, t) or _inside(s[0], t) or _inside(s[1], t))
+                   for t, owner in self.segments)
+
     def allows(self, s: Segment, node: str) -> bool:
         if s[0] == s[1]:
             return True
-        for p, owners in self.points.items():
-            if owners - {node} and _on(p, s):
-                return False
-        if any(_inside(p, s) for p in self.posts):
+        if self.joins(s, node):
             return False
-        for t, owner in self.segments:
-            if owner != node and (_overlap(s, t) or _inside(s[0], t) or _inside(s[1], t)):
-                return False
         for body in self.two_pin:
             met = _meet(s, body)
             if met is None or not all(self._own_at(pt, node) for pt in met):
@@ -256,6 +268,8 @@ def _route(p: Point, q: Point, node: str, blocked: Blocked) -> list[Segment]:
         if segs and all(blocked.allows(s, node) for s in segs):
             return segs
     # ponytail: diagonal fallback, add a grid router (A*) if the corpus test ever hits it
+    if blocked.joins((p, q), node):
+        raise ValueError(f"no route for node {node} from {p} to {q} that keeps the other nodes apart")
     return [(p, q)]
 
 

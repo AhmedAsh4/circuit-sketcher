@@ -1,6 +1,8 @@
 """Unit cases for the router: kept wires, orthogonal links and the merge guards."""
+import pytest
+
 from circuit_sketcher.circuit.schema import Box, Drawing
-from circuit_sketcher.circuitjs.route import Blocked, connect, kept
+from circuit_sketcher.circuitjs.route import Blocked, check_grounds, connect, kept
 
 
 def _box(x1, y1, x2, y2):
@@ -128,3 +130,29 @@ def test_ground_symbols_kept_on_ground_posts_and_ground_nets():
     wires, grounds = kept(drawing, {(0, 0): "0", (200, 0): "0", (300, 0): "a"})
     assert _t(wires) == [(0, 0, 64, 0)]
     assert _t(grounds) == [(64, 0, 64, 32), (200, 0, 200, 32)]
+
+
+def test_diagonal_fallback_that_would_merge_raises():
+    # Every orthogonal shape is boxed in, and the diagonal runs through b's post at (64, 64).
+    posts = {(0, 0): "a", (128, 128): "a", (64, 64): "b", (128, 0): "b", (0, 128): "b",
+             (128, 112): "b", (112, 128): "b", (128, 16): "b", (16, 128): "b"}
+    posts.update({(d, 0): "c" for d in range(16, 129, 16) if (d, 0) not in posts})
+    posts.update({(0, d): "c" for d in range(16, 129, 16) if (0, d) not in posts})
+    posts.update({(-d, 0): "c" for d in range(16, 129, 16)})
+    posts.update({(0, -d): "c" for d in range(16, 129, 16)})
+    with pytest.raises(ValueError):
+        connect([{(0, 0)}, {(128, 128)}], "a", Blocked(posts))
+
+
+def test_diagonal_fallback_ending_on_a_foreign_wire_interior_is_a_merge():
+    blocked = Blocked({(0, 0): "a"}, nets=[("b", [((-64, 64), (64, 64))])])
+    assert blocked.joins(((0, 0), (0, 64)), "a") and blocked.joins(((-32, 32), (0, 64)), "a")
+    assert not blocked.joins(((0, 0), (32, 32)), "a")
+
+
+def test_kept_ground_symbol_on_a_post_of_another_node_raises():
+    grounds = [_box(0, 0, 0, 32)]
+    check_grounds(grounds, {(0, 0): "0"})
+    check_grounds(grounds, {})
+    with pytest.raises(ValueError):
+        check_grounds(grounds, {(0, 0): "a"})
