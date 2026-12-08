@@ -1,0 +1,268 @@
+[
+  {
+    "t_ms": 62,
+    "event": "node",
+    "data": {
+      "name": "ingest"
+    }
+  },
+  {
+    "t_ms": 62,
+    "event": "node",
+    "data": {
+      "name": "snapshot_user_edits"
+    }
+  },
+  {
+    "t_ms": 375,
+    "event": "issues",
+    "data": {
+      "issues": [
+        {
+          "code": "OVER_RATING_CURRENT",
+          "severity": "error",
+          "components": [
+            "D1"
+          ],
+          "nodes": [
+            "0",
+            "n2"
+          ],
+          "message": "D1 carries 0.0986 A but its maximum is 0.02 A.",
+          "coords": [
+            [
+              224,
+              160
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 375,
+    "event": "node",
+    "data": {
+      "name": "check"
+    }
+  },
+  {
+    "t_ms": 40312,
+    "event": "node",
+    "data": {
+      "name": "quickfix"
+    }
+  },
+  {
+    "t_ms": 40562,
+    "event": "approval",
+    "data": {
+      "proposal": {
+        "ops": [
+          {
+            "op": "set_param",
+            "component": "R1",
+            "param": "r",
+            "value": 360.0
+          }
+        ],
+        "reason": "Increased current-limiting resistor R1 value to 360 ohms to keep the LED current within its maximum rating."
+      },
+      "issues": [
+        {
+          "code": "OVER_RATING_CURRENT",
+          "severity": "error",
+          "components": [
+            "D1"
+          ],
+          "nodes": [
+            "0",
+            "n2"
+          ],
+          "message": "D1 carries 0.0986 A but its maximum is 0.02 A.",
+          "coords": [
+            [
+              224,
+              160
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "t_ms": 40562,
+    "event": "decision",
+    "data": {
+      "type": "approve"
+    }
+  },
+  {
+    "t_ms": 40562,
+    "event": "node",
+    "data": {
+      "name": "approve"
+    }
+  },
+  {
+    "t_ms": 40562,
+    "event": "canvas_update"
+  },
+  {
+    "t_ms": 40562,
+    "event": "node",
+    "data": {
+      "name": "apply_edits"
+    }
+  },
+  {
+    "t_ms": 40797,
+    "event": "issues",
+    "data": {
+      "issues": []
+    }
+  },
+  {
+    "t_ms": 40797,
+    "event": "node",
+    "data": {
+      "name": "verify"
+    }
+  },
+  {
+    "t_ms": 48687,
+    "event": "token",
+    "data": {
+      "text": "Fixed and checked by simulation. We changed the resistor R1 to 360 ohms to act as a current-limiting part, which lowers the electrical flow. This adjustment protects the LED D1 by keeping the current safely below its maximum rating of 0.02 amps."
+    }
+  },
+  {
+    "t_ms": 48687,
+    "event": "node",
+    "data": {
+      "name": "explain"
+    }
+  },
+  {
+    "t_ms": 48687,
+    "event": "done",
+    "data": {
+      "outcome": "Fixed and checked by simulation.",
+      "edits": [
+        {
+          "id": "3d2700e07cbd4106b13983a275e8ecc8",
+          "ops": [],
+          "author": "user",
+          "reason": "",
+          "sim_id": null,
+          "accepted": true,
+          "ts": 1796760050.3383436,
+          "circuit": {
+            "schema_version": 1,
+            "title": "",
+            "components": [
+              {
+                "id": "V1",
+                "kind": "vsource",
+                "pins": {
+                  "n": "0",
+                  "p": "n1"
+                },
+                "params": {
+                  "dc": 9.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "R1",
+                "kind": "resistor",
+                "pins": {
+                  "a": "n1",
+                  "b": "n2"
+                },
+                "params": {
+                  "r": 68.0
+                },
+                "tolerance": null,
+                "rating": null
+              },
+              {
+                "id": "D1",
+                "kind": "led",
+                "pins": {
+                  "a": "n2",
+                  "k": "0"
+                },
+                "params": {
+                  "vf": 2.0,
+                  "if_max": 0.02,
+                  "color": "red"
+                },
+                "tolerance": null,
+                "rating": null
+              }
+            ],
+            "layout": {
+              "V1": {
+                "x1": 96,
+                "y1": 224,
+                "x2": 96,
+                "y2": 96
+              },
+              "R1": {
+                "x1": 96,
+                "y1": 96,
+                "x2": 224,
+                "y2": 96
+              },
+              "D1": {
+                "x1": 224,
+                "y1": 96,
+                "x2": 224,
+                "y2": 224
+              }
+            },
+            "drawing": {
+              "wires": [],
+              "grounds": [
+                {
+                  "x1": 96,
+                  "y1": 224,
+                  "x2": 96,
+                  "y2": 256
+                },
+                {
+                  "x1": 224,
+                  "y1": 224,
+                  "x2": 224,
+                  "y2": 256
+                }
+              ]
+            },
+            "unsupported": [],
+            "hidden": [],
+            "spec": null
+          }
+        },
+        {
+          "id": "f1684918fcd0452292ba05016b1c5d4e",
+          "ops": [
+            {
+              "op": "set_param",
+              "component": "R1",
+              "param": "r",
+              "value": 360.0
+            }
+          ],
+          "author": "quickfix",
+          "reason": "Increased current-limiting resistor R1 value to 360 ohms to keep the LED current within its maximum rating.",
+          "sim_id": "190beabf571a4726876f5f7d5346111c",
+          "accepted": true,
+          "ts": 1796760091.0705297,
+          "circuit": null
+        }
+      ]
+    }
+  }
+]

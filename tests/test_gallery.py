@@ -31,13 +31,7 @@ SIM_ISSUES = {"led_overcurrent": [("OVER_RATING_CURRENT", ("D1",))]}
 NEEDS_REPLAY = {gid for gid, issues in EXPECTED_ISSUES.items() if issues} | set(SIM_ISSUES)
 
 # Gallery ids with an error issue and no replay file yet, each with a one-line reason.
-NO_REPLAY = {
-    "led_overcurrent": "awaiting owner recording",
-    "two_led_branches": "awaiting owner recording",
-    "npn_floating_base": "awaiting owner recording",
-    "noninverting_lifted_ground": "awaiting owner recording",
-    "led_no_ground": "awaiting owner recording",
-}
+NO_REPLAY: dict[str, str] = {}
 
 
 def _fix_ops(gid: str, c) -> list[dict]:

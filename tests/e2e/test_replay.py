@@ -91,7 +91,6 @@ def test_replay_fixes_the_led(page, app_url):
     assert _export(page) != before
 
 
-@pytest.mark.skip(reason="awaiting owner recording")
 def test_replay_shows_the_overcurrent_strip(page, app_url):
     app_url, _ = app_url
     page.goto(app_url + "/")
