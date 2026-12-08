@@ -67,3 +67,20 @@ def test_rating_issues_come_from_measurements(led_circuit):
     op = {"v(vcc)": 9.0, "v(n1)": 2.0, "@d_d1[id]": 0.149}
     [issue] = check_rules(led_circuit, op)
     assert issue.code == "OVER_RATING_CURRENT" and issue.message == "D1 carries 0.149 A but its maximum is 0.02 A."
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_readings_are_dropped(bad):
+    c = Circuit.model_validate({"schema_version": 1, "components": [
+        {"id": "V1", "kind": "vsource", "pins": {"p": "vcc", "n": "0"}, "params": {"dc": 9}},
+        {"id": "R1", "kind": "resistor", "pins": {"a": "vcc", "b": "n1"}, "params": {"r": 470},
+         "rating": {"power_w": 0.25}},
+        {"id": "D1", "kind": "led", "pins": {"a": "n1", "k": "0"}, "params": {"vf": 2.0, "if_max": 0.02}},
+        {"id": "C1", "kind": "capacitor", "pins": {"a": "n1", "b": "0"}, "params": {"c": 1e-6},
+         "rating": {"voltage_v": 6.0}},
+        {"id": "U1", "kind": "opamp", "pins": {"inp": "vcc", "inn": "out", "out": "out", "vcc": "vcc", "vee": "0"},
+         "params": {}},
+    ]})
+    op = {"v(vcc)": bad, "v(n1)": bad, "v(out)": bad, "@d_d1[id]": bad}
+    assert measure(c, op) == []
+    assert [i for i in check_rules(c, op) if i.code.startswith("OVER_RATING_")] == []

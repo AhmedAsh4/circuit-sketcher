@@ -69,7 +69,7 @@ def _export(page) -> str:
 def test_replay_fixes_the_led(page, app_url):
     app_url, sim_up = app_url
     page.goto(app_url + "/")
-    page.locator("ul[aria-live] li", has_text=LED_MESSAGE).wait_for(timeout=10000)
+    page.locator("ul[aria-live] li", has_text=LED_MESSAGE).wait_for(timeout=30000)
     before = _export(page)
 
     page.get_by_role("button", name="Fix it").click()
@@ -92,11 +92,35 @@ def test_replay_fixes_the_led(page, app_url):
 
 
 def test_replay_shows_the_overcurrent_strip(page, app_url):
-    app_url, _ = app_url
+    app_url, sim_up = app_url
+    if not sim_up:
+        pytest.skip("requires the sim worker (see module docstring)")
     page.goto(app_url + "/")
-    page.locator("ul[aria-live] li").first.wait_for(timeout=10000)
+    page.locator("ul[aria-live] li").first.wait_for(timeout=30000)
     page.select_option("select", label="LED with a resistor too small")
+    page.locator("ul[aria-live] li", has_text="maximum is 0.02 A").wait_for(timeout=10000)
     page.get_by_role("button", name="Fix it").click()
 
     page.get_by_role("heading", name=PROOF_TITLE).wait_for(timeout=DEADLINE_MS)
     page.get_by_text(LED_LIMIT).first.wait_for(timeout=DEADLINE_MS)
+    page.locator(".proof-figures .is-before").wait_for(timeout=DEADLINE_MS)
+    page.locator("ul[aria-live] li", has_text=NO_PROBLEMS).wait_for(timeout=DEADLINE_MS)
+
+
+def test_replay_works_on_live_drifting_bjt(page, app_url):
+    app_url, sim_up = app_url
+    page.goto(app_url + "/")
+    page.locator("ul[aria-live] li").first.wait_for(timeout=30000)
+    page.select_option("select", label="Transistor switch with its base cut")
+    page.locator("ul[aria-live] li", has_text="Pin b of Q1").wait_for(timeout=10000)
+    page.wait_for_timeout(600)  # let CircuitJS update live vBE/vBC before Fix it checks edit state
+    page.get_by_role("button", name="Fix it").click()
+
+    card = page.get_by_role("region", name="Proposed fix")
+    card.wait_for(timeout=DEADLINE_MS)
+    card.get_by_text("Decision: approved").wait_for(timeout=DEADLINE_MS)
+    if sim_up:
+        page.get_by_role("heading", name=PROOF_TITLE).wait_for(timeout=DEADLINE_MS)
+    else:
+        page.get_by_text(NOT_VERIFIED).wait_for(timeout=DEADLINE_MS)
+    page.locator("ul[aria-live] li", has_text=NO_PROBLEMS).wait_for(timeout=DEADLINE_MS)

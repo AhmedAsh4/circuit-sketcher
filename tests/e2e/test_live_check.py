@@ -60,7 +60,7 @@ def test_live_check(page, app_url):
     page.goto(base + "/")
 
     item = page.locator("ul[aria-live] li", has_text=LED_MESSAGE)
-    item.wait_for(timeout=10000)
+    item.wait_for(timeout=30000)  # page load over the network; the check's own latency is asserted below
     sim_ready = page.evaluate("() => window.__simReady")
     assert sim_ready and _first_seen_after(page, LED_MESSAGE, 0) - sim_ready < DEADLINE_MS
 

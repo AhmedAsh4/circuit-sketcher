@@ -112,7 +112,7 @@ def _attrs(c: Circuit, comp: Component) -> tuple[dict[str, str], str]:
 
 
 def export_circuitjs(c: Circuit) -> str:
-    """CircuitJS XML for `c`. Raises ValueError for parts it cannot draw or a layout that merges nodes."""
+    """CircuitJS XML for `c`. Raises ValueError for parts it cannot draw or if a collision remains."""
     skip = set(c.hidden) | _supply_only(c)
     drawn = [x for x in c.components if x.id not in skip]
     for x in drawn:

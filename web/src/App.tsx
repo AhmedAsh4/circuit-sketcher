@@ -70,7 +70,11 @@ export default function App() {
         setResult(r)
         snapshotSvg(sim).then((svg) => setMarkedSvg(addMarkers(svg, r.issues)), () => setMarkedSvg(null))
       },
-      onError: setError,
+      onError: (err) => {
+        pending.current = null
+        setStale(false)
+        setError(err)
+      },
     })
     loop.current = checks
     sim.onanalyze = checks.trigger
@@ -111,10 +115,10 @@ export default function App() {
 
   function fixIt() {
     if (!sim) return
+    setProof(null)
     const edited = baseline.current !== null && stripSimState(sim.exportCircuit()) !== baseline.current
     if (!liveRuns && edited) return run.notice(SIGN_IN_NOTICE)
     setStale(true) // the issue list is out of date until the check after the run
-    setProof(null)
     pending.current = { before: result, touched: new Set(), started: false }
     if (liveRuns) run.startLive()
     else run.startReplay(GALLERY[example].id, GALLERY[example].xml)
@@ -128,7 +132,15 @@ export default function App() {
   return (
     <div className="app">
       <TopBar examples={GALLERY} example={example} locked={active} liveRuns={liveRuns} showAbout={showAbout}
-        onExample={(next) => { pending.current = null; setProof(null); setExample(next) }} onAbout={() => setShowAbout(!showAbout)} />
+        onExample={(next) => {
+          pending.current = null
+          setProof(null)
+          setResult(null)
+          setMarkedSvg(null)
+          setError(null)
+          setStale(false)
+          setExample(next)
+        }} onAbout={() => setShowAbout(!showAbout)} />
       <main>
         <div className="stage">
           <iframe ref={iframe} title="CircuitJS" src={circuitjsUrl(__CJS_ENTRY__)} />

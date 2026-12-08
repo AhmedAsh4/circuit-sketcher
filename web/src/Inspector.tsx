@@ -29,7 +29,7 @@ export function Inspector({ view, result, error, markedSvg, canFix, onFix, onDec
         <h3>Check</h3>
         {error && <p role="alert">{error}</p>}
         {(result || !error) && <IssueList result={result} />}
-        {markedSvg && <Snapshot markedSvg={markedSvg} />}
+        {markedSvg && <Snapshot markedSvg={markedSvg} flagged={(result?.issues.length ?? 0) > 0} />}
       </section>
       {(canFix || view.notice) && (
         <section className="fix-section" aria-label="Fix">

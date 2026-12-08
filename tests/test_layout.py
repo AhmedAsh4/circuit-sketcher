@@ -73,12 +73,21 @@ def test_led_fix_keeps_unchanged_wires_and_routes_orthogonally():
     back = import_circuitjs(out).circuit
     r1 = back.layout["R1"]
     r1_posts = {(r1.x1, r1.y1), (r1.x2, r1.y2)}
-    # The only node whose members did not change is ground: its wires come back as drawn.
-    ground_wires = [w for w in first.drawing.wires if (w.y1, w.y2) == (224, 224)]
-    assert _bag(w for w in wire_boxes(out) if _touches(w, {(96, 224), (224, 224)})) == _bag(ground_wires)
+    # The only node whose members did not change is ground: its ground symbols come back as drawn.
+    assert first.drawing.grounds and _bag(ground_boxes(out)) == _bag(first.drawing.grounds)
     assert (96, 96, 224, 96) not in _bag(wire_boxes(out))  # it would join n1 and n2
     assert [w for w in diagonals(out) if not _touches(w, r1_posts)] == []
     assert same_nets(fixed, back)
+
+    # A drawing with an explicit ground wire keeps that ground wire verbatim after fixing the top wire.
+    fixture_led = ROOT / "tests" / "fixtures" / "circuitjs" / "led_no_resistor.xml"
+    with_wire = import_circuitjs(fixture_led.read_text(encoding="utf-8")).circuit
+    events = json.loads(LED_REPLAY.read_text(encoding="utf-8"))["events"]
+    ops = TypeAdapter(list[EditOp]).validate_python(next(e for e in events if e["event"] == "approval")["data"]["proposal"]["ops"])
+    fixed_wire_out = export_circuitjs(apply_edits(with_wire, ops))
+    ground_wires = [w for w in with_wire.drawing.wires if (w.y1, w.y2) == (224, 224)]
+    assert len(ground_wires) == 1
+    assert _bag(w for w in wire_boxes(fixed_wire_out) if _touches(w, {(96, 224), (224, 224)})) == _bag(ground_wires)
 
 
 def _rails_off_ground(c) -> bool:

@@ -111,12 +111,16 @@ export function useRun(sim: Sim | null) {
         } else if (event.event === 'decision') { // a replay's recorded decision
           commit(event.data)
           if (event.data.type === 'reject') await restore()
+        } else if ((event.event === 'done' || event.event === 'error') && previewMode.current !== 'none') {
+          await restore()
         }
         if (mine.signal.aborted) return
         dispatch({ type: 'event', event, at: performance.now() })
       }
       if (!mine.signal.aborted) dispatch({ type: 'ended', at: performance.now() })
     } catch (err) {
+      if (mine.signal.aborted) return
+      if (previewMode.current !== 'none') await restore()
       if (mine.signal.aborted || onFail?.(err)) return
       dispatch({ type: 'failed', message: err instanceof Error ? err.message : String(err), at: performance.now() })
     }

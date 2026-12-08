@@ -1,5 +1,5 @@
 /* Blueprint, whiteprint sheet (theme.mjs scaffold blueprint --scope app), plus the extra tokens
- * approved in the Plan 3b design gate. web/src/circuitjs.ts carries hex copies of the colours
+ * approved in the Plan 3b design gate. web/src/tokens.ts carries hex copies of the colours
  * CircuitJS and the snapshot SVG need (TOKEN_HEX); change both together. */
 :root {
   color-scheme: light;

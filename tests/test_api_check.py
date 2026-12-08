@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from circuit_sketcher.api import app as app_module
+from circuit_sketcher.api.replays import REPLAYS_DIR
 from circuit_sketcher.circuitjs.xml_import import MAX_BYTES
 
 BILLION_LAUGHS = ('<?xml version="1.0"?><!DOCTYPE cir [<!ENTITY a "aaaaaaaaaa">'
@@ -169,7 +170,7 @@ def _replay_ops():
             yield path.stem, replay, index, [op.model_dump(mode="json") for op in ops]
 
 
-@pytest.mark.parametrize("name", ["led_no_resistor", "opamp_floating_input"])
+@pytest.mark.parametrize("name", sorted(p.stem for p in REPLAYS_DIR.glob("*.json")))
 def test_preview_of_a_replays_approved_ops_is_its_canvas_update(client, name):
     seen = 0
     for stem, replay, index, ops in _replay_ops():

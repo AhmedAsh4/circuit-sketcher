@@ -15,15 +15,18 @@ export function useFrameFocus(frame: RefObject<HTMLIFrameElement | null>) {
     }
     const onKeyDown = (e: KeyboardEvent) => { viaTab = e.key === 'Tab' }
     const onPointerDown = () => { viaTab = false }
+    const onFocusIn = (e: FocusEvent) => { if (e.target !== frame.current) viaTab = false }
     const onBlur = () => { if (viaTab && document.activeElement === frame.current) mark(true) }
     const onFocus = () => { viaTab = false; mark(false) }
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('focusin', onFocusIn, true)
     window.addEventListener('blur', onBlur)
     window.addEventListener('focus', onFocus)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('focusin', onFocusIn, true)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('focus', onFocus)
     }
