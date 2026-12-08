@@ -25,10 +25,10 @@ type RowProps = { after: Measurement; before: Measurement | null; missing: strin
 type Side = 'is-before' | 'is-after'
 
 // A value on the strip; one past its end sits on the end, behind a break, with its figure beside it.
-function Mark({ m, side, past, end }: { m: Measurement; side: Side; past: boolean; end: number }) {
+function Mark({ m, side, past, paired, end }: { m: Measurement; side: Side; past: boolean; paired: boolean; end: number }) {
   if (!past) return <span className={`mark ${side}`} style={at(m.value, end)} aria-hidden="true" />
   return (
-    <span className={`strip-past ${side}`} aria-hidden="true">
+    <span className={`strip-past ${side}${paired ? ' is-paired' : ''}`} aria-hidden="true">
       <span className="break" />
       <span className={`mark ${side}`} />
       <span className="num">{formatSI(m.value, m.unit)}</span>
@@ -39,6 +39,7 @@ function Mark({ m, side, past, end }: { m: Measurement; side: Side; past: boolea
 function StripRow({ after, before, missing }: RowProps) {
   const limit = after.limit!
   const scale = stripScale(before?.value ?? null, after.value, limit)
+  const paired = scale.beforePast && scale.afterPast
   const fig = (m: Measurement) => formatSI(m.value, m.unit)
   return (
     <li className="proof-row">
@@ -48,8 +49,8 @@ function StripRow({ after, before, missing }: RowProps) {
         <span className={`strip-limit${limit / scale.end > FLIP_AT ? ' is-flipped' : ''}`} style={at(limit, scale.end)}>
           <span className="num">{`limit ${formatSI(limit, after.unit)}`}</span>
         </span>
-        {before && <Mark m={before} side="is-before" past={scale.beforePast} end={scale.end} />}
-        <Mark m={after} side="is-after" past={scale.afterPast} end={scale.end} />
+        {before && <Mark m={before} side="is-before" past={scale.beforePast} paired={paired} end={scale.end} />}
+        <Mark m={after} side="is-after" past={scale.afterPast} paired={paired} end={scale.end} />
       </div>
       <dl className="proof-figures">
         <div><dt>Before</dt><dd className={before ? 'num is-before' : 'is-missing'}>{before ? fig(before) : missing}</dd></div>

@@ -9,6 +9,14 @@ export function circuitjsUrl(entry: string): string {
   return `/circuitjs/${entry}?${params}`
 }
 
+// Transient simulation-state attributes CircuitJS writes in dumpXmlState as the sim runs.
+// They drift every timestep with no user edit, so edit detection ignores them (switch `p` stays).
+const SIM_STATE_ATTR = /\s(?:vd|vBE|vBC|i|ip|ci|c0|c1|c2|o|v|va|st|sp|soc|dt)="[^"]*"/g
+
+export function stripSimState(xml: string): string {
+  return xml.replace(SIM_STATE_ATTR, '')
+}
+
 const SKIN_HREF = '/circuitjs-skin.css'
 
 // The iframe is its own document, so the page's fonts and styles do not reach it. One link to

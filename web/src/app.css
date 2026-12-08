@@ -2,12 +2,13 @@
  * nav: 48px top bar, wordmark, example select, run mode, About · signature: the proof strip, dimension strings of real ngspice values against limits · states: loading, empty, error, full · blueprint: whiteprint sheet, brownline red pencil for errors and flags only
  * axes: mid/geometric-sans/neutral · posture: drenched · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: P, the chrome is deliberately quiet so the proof strip is the one drawn thing; the inspector is registers, not cards */
+/* Hallmark · finish-review: subagent · 9 findings · 9 resolved · gap: external hallmark reference files timed out; reviewed against screenshots, source and constraints */
 @import url("./styles/tokens.css");
 @import url("./styles/base.css");
 
 /* The bench: a 48px top bar, then the canvas and a 400px inspector. Controls are 36px with a 44px hit area. */
 .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); min-height: 48px; padding: 0 var(--space-md); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); min-height: 48px; padding: var(--space-2xs) var(--space-md); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
 .topbar h1 { max-width: none; letter-spacing: 0; font-size: var(--text-md); text-transform: uppercase; white-space: nowrap; }
 .run-mode { font-size: var(--text-sm); color: var(--color-muted); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
@@ -20,25 +21,31 @@ button::after { content: ""; position: absolute; inset: calc(-1 * var(--space-2x
 button, select, input { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
 button:hover { background: var(--color-paper-3); }
 button:active { background: var(--color-rule-2); }
-button:disabled { color: var(--color-muted); border-color: var(--color-rule-2); background: transparent; cursor: not-allowed; }
 button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: var(--rule-heavy) solid var(--color-ink); outline-offset: var(--rule-heavy); }
 .link { min-height: auto; padding: 0; border: 0; background: none; color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; margin-left: auto; }
-.link::after { inset: calc(-1 * var(--space-xs)); }
+.link::after { inset: calc(-1 * var(--space-sm)) calc(-1 * var(--space-xs)); }
 .link:hover { background: none; text-decoration: none; }
-.fix, .primary { color: var(--color-accent-ink); background: var(--color-ink); border-color: var(--color-ink); }
-.fix:hover, .primary:hover { background: var(--color-ink-2); }
+.link:active { background: none; color: var(--color-ink-2); }
+button.fix, button.primary { color: var(--color-accent-ink); background: var(--color-ink); border-color: var(--color-ink); }
+button.fix:hover, button.primary:hover { background: var(--color-ink-2); border-color: var(--color-ink-2); }
+button.fix:active, button.primary:active { color: var(--color-accent-ink); background: var(--color-ink-active); border-color: var(--color-ink-active); }
+button:disabled, button.fix:disabled, button.primary:disabled, select:disabled, input:disabled { color: var(--color-muted); border-color: var(--color-rule-2); background: transparent; cursor: not-allowed; }
+select:disabled, input:disabled { background: var(--color-paper-2); }
 .fix { width: 100%; }
 .fix-section .note { margin-top: var(--space-xs); }
 .text { border-color: transparent; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
 .about pre { font-family: var(--font-outlier); font-size: var(--text-xs); white-space: pre-wrap; }
+.about h2 { margin: var(--space-lg) 0 var(--space-xs); letter-spacing: 0; }
 .about h3 { margin-top: var(--space-lg); }
+.about p + p, .about pre, .about ul { margin-top: var(--space-xs); }
+.about code { font-family: var(--font-outlier); }
 .note { font-size: var(--text-sm); color: var(--color-muted); }
 [role="alert"] { color: var(--color-pencil); }
 
 /* Check: issue rows in a keylined register. */
 .note + .issues { margin-top: var(--space-xs); }
 .issues { list-style: none; margin: 0; padding: 0; border-top: var(--rule-hair) solid var(--color-rule-2); }
-.issue { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: var(--space-xs); padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.issue { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; column-gap: var(--space-xs); padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule-2); }
 .issue .severity { font-size: var(--text-sm); font-weight: 500; line-height: 1.55; }
 .issue.error .severity { color: var(--color-pencil); }
 .issue.warning .severity { color: var(--color-ink); }
@@ -58,10 +65,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .stage iframe { flex: 1; border: 0; }
 .stage iframe[data-keyboard-focus] { outline: var(--rule-heavy) solid var(--color-ink); outline-offset: calc(-1 * var(--rule-heavy)); } /* the canvas frame never matches :focus-visible, so useFrameFocus marks it; the ring sits inside the frame, unclipped */
 .overlay { position: absolute; inset: 0; background: transparent; cursor: not-allowed; }
-.band { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 32px; padding: 0 var(--space-md); font-size: var(--text-sm); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+.band { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; min-height: 32px; padding: var(--space-2xs) var(--space-md); font-size: var(--text-sm); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
 .stage:has(.band-toggle) .band { padding-right: 14rem; }
-.band-toggle { position: absolute; top: 0; right: 0; z-index: var(--z-raised); min-height: 32px; font-size: var(--text-sm); border-top: 0; border-right: 0; }
-.band-toggle::after { inset: 0; }
+.band-toggle { position: absolute; top: 0; right: 0; z-index: var(--z-raised); min-height: 32px; font-size: var(--text-sm); white-space: nowrap; background: var(--color-paper-2); border-top: 0; border-right: 0; }
+.band-toggle::after { inset: 0 0 calc(-1 * var(--space-sm)); }
+.band-toggle:focus-visible { outline-offset: calc(-1 * var(--rule-heavy)); }
 
 /* Run and proposed fix. Sections are headed, never boxed. */
 .run-error { margin: var(--space-xs) 0; }
@@ -80,8 +88,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 
 @media (max-width: 60rem) {
   .app { height: auto; min-height: 100vh; }
+  .topbar { padding: var(--space-xs) var(--space-md); }
   main { grid-template-columns: minmax(0, 1fr); }
   .stage { height: 60vh; }
+  .stage:has(.band-toggle) .band { padding-right: 12.5rem; }
   aside { overflow: visible; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule-2); }
 }
 @media (prefers-reduced-motion: reduce) { button, select, input { transition: none; } }
@@ -117,11 +127,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .mark.is-after { width: calc(var(--rule-heavy) * 2); background: var(--color-ink); }
 /* A value past the strip's end sits on the end, behind a break in the string, its figure above it. */
 .strip-past { position: absolute; top: 0; bottom: 0; right: 0; width: 0; }
-.strip-past .mark { left: 0; }
-.strip-past .break { position: absolute; right: var(--space-sm); top: calc(var(--axis) - var(--space-sm) / 2); width: var(--space-xs); height: var(--space-sm); background: var(--color-paper-2); border-inline: var(--rule-hair) solid var(--color-rule); transform: skewX(-24deg); }
+.strip-past .mark { left: auto; right: var(--space-xs); }
+.strip-past .break { position: absolute; right: var(--space-md); top: calc(var(--axis) - var(--space-sm) / 2); width: var(--space-xs); height: var(--space-sm); background: var(--color-paper-2); border-inline: var(--rule-hair) solid var(--color-rule); transform: skewX(-24deg); }
 .strip-past .num { position: absolute; top: 0; right: 0; font-size: var(--text-xs); white-space: nowrap; line-height: 1; }
 .strip-past.is-before .num { color: var(--color-pencil); }
-.proof-figures { display: flex; gap: var(--space-lg); margin: var(--space-2xs) 0 0; }
+.strip-past.is-before.is-paired .mark { right: var(--space-md); }
+.strip-past.is-before.is-paired .break { right: var(--space-lg); }
+.strip-past.is-before.is-paired .num { right: var(--space-2xl); }
+.strip-past.is-after.is-paired .break { display: none; }
+.proof-figures { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); margin: var(--space-2xs) 0 0; }
 .proof-figures div { display: flex; gap: var(--space-xs); align-items: baseline; }
 .proof-figures dt { font-size: var(--text-sm); color: var(--color-muted); }
 .proof-figures dd { margin: 0; }

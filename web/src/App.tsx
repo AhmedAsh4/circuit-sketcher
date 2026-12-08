@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { About } from './About'
 import { createCheckLoop, postCheck, type CheckLoop, type CheckResponse } from './checkLoop'
-import { circuitjsUrl, skinCircuitJS, snapshotSvg, waitForSim, type Sim } from './circuitjs'
+import { circuitjsUrl, skinCircuitJS, snapshotSvg, stripSimState, waitForSim, type Sim } from './circuitjs'
 import { GALLERY } from './gallery'
 import { Inspector } from './Inspector'
 import { addMarkers } from './markers'
@@ -58,7 +58,7 @@ export default function App() {
       exportCircuit: () => (lastExport.current = sim.exportCircuit()),
       post: postCheck,
       onResult: (r) => {
-        baseline.current ??= lastExport.current
+        baseline.current ??= lastExport.current ? stripSimState(lastExport.current) : null
         const p = pending.current
         // The first check after a finished run is the proof's "after"; a rejected or failed run proves nothing.
         if (p?.started && !activeRef.current) {
@@ -96,16 +96,22 @@ export default function App() {
 
   useEffect(() => {
     if (!sim) return
+    let cancelled = false
     reset()
     baseline.current = null
-    sim.importCircuit(GALLERY[example].xml).then(() => loop.current?.trigger())
+    sim.importCircuit(GALLERY[example].xml).then(() => {
+      if (cancelled) return
+      baseline.current = stripSimState(sim.exportCircuit())
+      loop.current?.trigger()
+    })
+    return () => { cancelled = true }
   }, [sim, example, reset])
 
   const hasError = result?.issues.some((i) => i.severity === 'error') ?? false
 
   function fixIt() {
     if (!sim) return
-    const edited = baseline.current !== null && sim.exportCircuit() !== baseline.current
+    const edited = baseline.current !== null && stripSimState(sim.exportCircuit()) !== baseline.current
     if (!liveRuns && edited) return run.notice(SIGN_IN_NOTICE)
     setStale(true) // the issue list is out of date until the check after the run
     setProof(null)

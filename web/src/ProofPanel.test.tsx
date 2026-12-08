@@ -61,6 +61,14 @@ it('ends the strip at three times the limit and puts a huge value past it', () =
   expect(host.querySelectorAll('.strip-past')).toHaveLength(1)
 })
 
+it('separates before and after marks when both exceed three times the limit', () => {
+  render(<ProofPanel before={check([ledCurrent(0.12)], [overcurrent])} after={check([ledCurrent(0.08)], [overcurrent])} touched={['D1']} />)
+  const paired = host.querySelectorAll('.strip .strip-past.is-paired')
+  expect(paired).toHaveLength(2)
+  expect(paired[0].classList.contains('is-before')).toBe(true)
+  expect(paired[1].classList.contains('is-after')).toBe(true)
+})
+
 it('a part with no value before the fix shows only its after value', () => {
   const resistor: Measurement = { component: 'R1', quantity: 'power', value: 0.12, unit: 'W', limit: 0.25 }
   render(<ProofPanel before={check([ledCurrent(0.0964)], [overcurrent])} after={check([ledCurrent(0.0178), resistor])} touched={['R1']} />)

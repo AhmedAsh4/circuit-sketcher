@@ -17,6 +17,7 @@
   --color-paper-2: oklch(95.5% 0.008 240);  /* inspector, top bar */
   --color-paper-3: oklch(93% 0.010 242);    /* active row, input; CircuitJS current dots */
   --color-ink:     oklch(35% 0.105 256);    /* text, rules, primary fill, focus; CircuitJS wires */
+  --color-ink-active: oklch(28% 0.105 256); /* pressed primary button */
   --color-ink-2:   oklch(45% 0.085 256);    /* secondary text */
   --color-muted:   oklch(52% 0.07 255);     /* meta, captions */
   --color-rule:    oklch(35% 0.105 256 / 0.85);

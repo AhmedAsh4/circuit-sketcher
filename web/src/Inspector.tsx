@@ -24,6 +24,7 @@ type Props = {
 export function Inspector({ view, result, error, markedSvg, canFix, onFix, onDecision, previewNote, proof }: Props) {
   return (
     <>
+      <h2 className="visually-hidden">Inspector</h2>
       <section className="check" aria-label="Check">
         <h3>Check</h3>
         {error && <p role="alert">{error}</p>}

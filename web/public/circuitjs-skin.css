@@ -21,8 +21,11 @@ body { background: var(--color-paper); }
  * stays ink because the sheet is near white. */
 .canvasWrapper canvas { mix-blend-mode: multiply; }
 
-.gwt-MenuBar-horizontal { background: var(--color-paper-2); border-color: var(--color-rule-2); }
+.gwt-MenuBar-horizontal { background: var(--color-paper-2); border-color: transparent transparent var(--color-rule-2); }
 .gwt-MenuBar-horizontal > table { background: var(--color-paper-2); }
+@media (min-width: 601px) {
+  .gwt-MenuBar-horizontal > table { background: transparent; }
+}
 td.gwt-MenuItem { font-family: var(--font-body) !important; font-weight: 500; color: var(--color-ink); }
 td.gwt-MenuItem.open, td.gwt-MenuItem:hover { background: var(--color-paper-3); }
 
