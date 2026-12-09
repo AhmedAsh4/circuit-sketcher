@@ -17,6 +17,6 @@ Deterministic circuit representation, CircuitJS import/export, electrical rules,
 | `api/auth.py` | GitHub & Google OAuth 2.0 (PKCE S256) routes, `/api/config`, `/api/auth/me`, `/api/auth/logout` |
 | `api/session.py` | Opaque `cs_session` / `cs_oauth` cookies, CSRF and `Origin` checks, env limit parsing, `live_runs` |
 | `api/limits.py` | Token-bucket `RateLimiter` for checks and OAuth endpoints |
-| `api/runs.py` | Authenticated SSE live runs, resume, feedback, active-run lease & atomic daily quota enforcement |
+| `api/runs.py` | Authenticated SSE live runs, resume, active-run lease & atomic daily quota enforcement |
 | `api/replays.py` | Public deterministic replay loader and SSE route |
 | `api/sse.py` | SSE formatting helpers |

@@ -72,8 +72,8 @@
           <h2>Schematics, run logs, and model providers</h2>
           <p>
             When you click Fix it on a live run, your current schematic XML, detected rule issues, ngspice verification
-            results, approval choices, and any thumbs-up or thumbs-down feedback are saved in our Postgres database and
-            may be logged to traces for debugging.
+            results, approval choices, and resulting circuit updates are saved in our Postgres database and, when tracing
+            is enabled, logged to LangSmith for debugging.
           </p>
           <p>
             Live agent runs send your schematic structure and issue context to external inference providers: Google

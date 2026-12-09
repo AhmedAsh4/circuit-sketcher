@@ -342,3 +342,11 @@ it('suppresses issue loading skeletons when CircuitJS boot fails', async () => {
   expect(host.querySelector('.boot-sheet.is-failed')).toBeTruthy()
   expect(host.querySelector('.issues[aria-busy="true"]')).toBeNull()
 })
+
+it('loads default gallery example instead of staying blank when cs_pending_circuit example index is out of range', async () => {
+  savePending({ example: 999, xml: '<cir><v/></cir>', edited: true })
+  act(() => { root.render(<App />) })
+  await waitForEffects(80)
+  expect(simState.imports).toContain(GALLERY[0].xml)
+  expect(takePending()).toBeNull()
+})

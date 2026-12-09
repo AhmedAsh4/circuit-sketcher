@@ -89,7 +89,7 @@ def require_session(request: Request) -> Session:
 def require_csrf(request: Request, session: Session = Depends(require_session)) -> Session:
     """Verify X-CSRF-Token and Origin (when present) on authenticated state-changing requests."""
     token = request.headers.get("x-csrf-token", "")
-    if not token or not hmac.compare_digest(token, session.csrf_token):
+    if not token or not hmac.compare_digest(token.encode("utf-8"), session.csrf_token.encode("utf-8")):
         raise HTTPException(403, CSRF_FAILED)
     origin = request.headers.get("origin")
     if origin is not None:

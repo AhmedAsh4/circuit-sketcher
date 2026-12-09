@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,42 @@ def test_caddyfile_preserves_csp_and_defines_security_maintenance_and_error_hand
     assert "/404.html" in caddy
     assert "/500.html" in caddy
     assert "handle_errors" in caddy
+
+
+def test_smoke_skips_auth_and_public_page_checks_for_pre_auth_release(tmp_path: Path):
+    deploy_txt = DEPLOY_SH.read_text(encoding="utf-8")
+    guard_code = _extract_guard_block()
+    smoke_start = deploy_txt.index("smoke() {")
+    smoke_end = deploy_txt.index("\ncheck() {", smoke_start)
+    smoke_fn = deploy_txt[smoke_start:smoke_end]
+
+    env_file = tmp_path / "env"
+    env_file.write_text("SITE_HOST=example.test\nLIVE_RUNS=0\n", encoding="utf-8", newline="\n")
+    rel_dir = tmp_path / "rel"
+    rel_dir.mkdir()
+    py_exe = Path(sys.executable).as_posix()
+
+    # Override curl as a bash function (works cleanly on both Windows Git Bash and POSIX).
+    script = (
+        f"set -euo pipefail\n{guard_code}\n"
+        f'python3() {{ "{py_exe}" "$@"; }}\n'
+        'curl() {\n'
+        '  local url="${!#}"\n'
+        '  case "$url" in\n'
+        '    */api/config) printf \'{"live_runs":false,"providers":[]}\' ;;\n'
+        '    */api/health) printf \'{"ok":true}\' ;;\n'
+        '    */privacy|*/does-not-exist|*/api/auth/me) echo "unexpected URL $url" >&2; return 22 ;;\n'
+        '    *) return 0 ;;\n'
+        '  esac\n'
+        '}\n'
+        f"{smoke_fn}\n"
+        "check() { return 0; }\n"
+        'rel="$1"\n'
+        "smoke\n"
+    )
+    env = os.environ.copy()
+    env["SUDO"] = ""
+    env["ENV_FILE"] = env_file.as_posix()
+    bash = _find_bash()
+    res = subprocess.run([bash, "-c", script, "_", rel_dir.as_posix()], capture_output=True, text=True, env=env, check=False)
+    assert res.returncode == 0, res.stderr + res.stdout

@@ -46,7 +46,11 @@ export default function App() {
   const [stale, setStale] = useState(false)
   const [edited, setEdited] = useState(false)
   const [markedSvg, setMarkedSvg] = useState<string | null>(null)
-  const [example, setExample] = useState(() => (initialPending && initialPending.example < GALLERY.length ? initialPending.example : 0))
+  const [example, setExample] = useState(() => (
+    initialPending && Number.isInteger(initialPending.example) && initialPending.example >= 0 && initialPending.example < GALLERY.length
+      ? initialPending.example
+      : 0
+  ))
   const [proof, setProof] = useState<Proof | null>(null)
   const [notices, setNotices] = useState<Notice[]>([])
   const [promptKind, setPromptKind] = useState<'sign-in' | 'paused' | null>(null)
@@ -169,17 +173,18 @@ export default function App() {
   useEffect(() => {
     if (!sim) return
     const restored = pendingAuthRef.current
-    if (restored && restored.example !== example) return
+    const activeRestore = restored && restored.example === example ? restored : null
+    if (restored && !activeRestore) pendingAuthRef.current = null
     let cancelled = false
     reset()
     loop.current?.reset()
     baseline.current = null
-    setEdited(Boolean(restored?.edited))
-    const xml = restored ? restored.xml : GALLERY[example].xml
+    setEdited(Boolean(activeRestore?.edited))
+    const xml = activeRestore ? activeRestore.xml : GALLERY[example].xml
     sim.importCircuit(xml).then(() => {
       if (cancelled) return
       pendingAuthRef.current = null
-      baseline.current = restored?.edited
+      baseline.current = activeRestore?.edited
         ? stripSimState(GALLERY[example].xml)
         : stripSimState(sim.exportCircuit())
       loop.current?.trigger()

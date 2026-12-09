@@ -290,3 +290,17 @@ def test_expired_session_gives_null_user_and_logout_revokes_with_csrf_and_origin
     assert client.get("/api/auth/me").json()["user"]["display_name"] == "alice"
     clock.now += timedelta(days=15)
     assert client.get("/api/auth/me").json() == {"user": None, "csrf_token": None, "quota": None}
+
+
+def test_non_ascii_csrf_header_returns_403_not_500(auth_client):
+    client, _, _ = auth_client
+    _set_mock_http(lambda req: (
+        httpx.Response(200, json={"access_token": "tok"})
+        if req.url.path == "/login/oauth/access_token"
+        else httpx.Response(200, json={"id": 1, "login": "alice"})
+    ))
+    state = parse_qs(urlparse(client.get("/api/auth/login/github", follow_redirects=False).headers["location"]).query)["state"][0]
+    client.get(f"/api/auth/callback/github?code=c&state={state}", follow_redirects=False)
+
+    res = client.post("/api/auth/logout", headers=[(b"x-csrf-token", b"\xe9")])
+    assert res.status_code == 403

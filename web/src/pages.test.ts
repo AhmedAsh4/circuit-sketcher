@@ -123,6 +123,7 @@ describe('static and entry html pages', () => {
     expect(privacy).toContain('Gemini')
     expect(privacy).toContain('14 days')
     expect(privacy).toContain('Not collected: email, analytics, or tracking')
+    expect(privacy).not.toContain('thumbs-up')
 
     const terms = readWebFile('terms.html')
     expect(terms).toContain('MIT')

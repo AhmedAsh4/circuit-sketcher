@@ -155,12 +155,14 @@ PY
 	# Every check ends in `|| return 1`: smoke runs under `if !`, where errexit is off.
 	check led_no_resistor.xml LED_NO_RESISTOR || return 1
 	check led_ok.xml '"sim":{"ok":true' || return 1  # the sim worker answers
-	[ "$(curl -sS -o /dev/null -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/privacy")" = 200 ] || return 1
-	tmp_404=$(mktemp) || return 1
-	status_code=$(curl -sS -o "$tmp_404" -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/does-not-exist") || { rm -f "$tmp_404"; return 1; }
-	[ "$status_code" = 404 ] || { echo "404 page expected status 404, got $status_code" >&2; rm -f "$tmp_404"; return 1; }
-	grep -qF "Page not found" "$tmp_404" || { rm -f "$tmp_404"; return 1; }
-	rm -f "$tmp_404"
+	if has_auth_store "$rel"; then
+		[ "$(curl -sS -o /dev/null -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/privacy")" = 200 ] || return 1
+		tmp_404=$(mktemp) || return 1
+		status_code=$(curl -sS -o "$tmp_404" -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/does-not-exist") || { rm -f "$tmp_404"; return 1; }
+		[ "$status_code" = 404 ] || { echo "404 page expected status 404, got $status_code" >&2; rm -f "$tmp_404"; return 1; }
+		grep -qF "Page not found" "$tmp_404" || { rm -f "$tmp_404"; return 1; }
+		rm -f "$tmp_404"
+	fi
 }
 
 check() {  # fixture, text the response must contain
