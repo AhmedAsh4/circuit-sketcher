@@ -7,7 +7,22 @@ dist/
 web/public/circuitjs/
 .venv/
 .env
+.env.*
+!.env.example
 evals/data/
+node_modules/
+*.log
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local agent/tool state
+.remember/
+.codegraph/
+.claude/settings.local.json
 .superpowers/
 
 # Spike A: downloaded third-party CircuitJS build (GPL), recipe in docs/spikes/circuitjs-api.md
