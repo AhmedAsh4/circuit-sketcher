@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 Sitemap: https://circuit-sketcher.duckdns.org/sitemap.xml

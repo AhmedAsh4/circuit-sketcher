@@ -202,7 +202,9 @@
   padding: 0 var(--space-md);
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: 0;
+  font: inherit;
   font-weight: 500;
+  cursor: pointer;
   text-decoration: none;
   color: var(--color-ink);
   background: transparent;

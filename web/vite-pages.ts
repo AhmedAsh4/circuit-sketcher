@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
@@ -47,7 +49,7 @@ function escapeHtmlAttr(value: string): string {
 export function injectPageVars(html: string, vars: PageVars): string {
   const issuesUrl = vars.issuesUrl?.trim() ?? ''
   const withIssues = html.replace(/<!--\s*issues\s*-->([\s\S]*?)<!--\s*\/issues\s*-->/g, (_m, inner: string) =>
-    issuesUrl ? inner.replaceAll('%ISSUES_URL%', escapeHtmlAttr(issuesUrl)) : '',
+    issuesUrl ? inner.replaceAll('%GITHUB_ISSUES_URL%', escapeHtmlAttr(issuesUrl)) : '',
   )
   return withIssues
     .replaceAll('%CJS_REPO%', escapeHtmlAttr(vars.cjsRepo))
@@ -55,8 +57,20 @@ export function injectPageVars(html: string, vars: PageVars): string {
     .replaceAll('%CJS_COMMIT_SHORT%', escapeHtmlAttr(vars.cjsCommit.slice(0, 7)))
 }
 
+function isNonApiGet(req: IncomingMessage): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false
+  const pathname = (req.url ?? '/').split('?', 1)[0]
+  return pathname !== '/api' && !pathname.startsWith('/api/')
+}
+
+function send404Html(req: IncomingMessage, res: ServerResponse, html: string): void {
+  res.statusCode = 404
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  res.end(req.method === 'HEAD' ? undefined : html)
+}
+
 export function pagesPlugin(vars: PageVars): Plugin {
-  const rewriteMiddleware = (req: { url?: string }, _res: unknown, next: () => void) => {
+  const rewriteMiddleware = (req: IncomingMessage, _res: ServerResponse, next: () => void) => {
     if (req.url) {
       const target = resolveCleanUrl(req.url)
       if (target) req.url = target
@@ -71,9 +85,26 @@ export function pagesPlugin(vars: PageVars): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(rewriteMiddleware)
+      return () => {
+        server.middlewares.use((req, res, next) => {
+          if (!isNonApiGet(req) || res.writableEnded) return next()
+          const raw = readFileSync(PAGES['404'], 'utf-8')
+          server.transformIndexHtml('/404.html', raw).then(
+            (html) => send404Html(req, res, html),
+            (err) => next(err),
+          )
+        })
+      }
     },
     configurePreviewServer(server) {
       server.middlewares.use(rewriteMiddleware)
+      const built404 = resolve(server.config.root, server.config.build.outDir, '404.html')
+      return () => {
+        server.middlewares.use((req, res, next) => {
+          if (!isNonApiGet(req) || res.writableEnded || !existsSync(built404)) return next()
+          send404Html(req, res, readFileSync(built404, 'utf-8'))
+        })
+      }
     },
   }
 }

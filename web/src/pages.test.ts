@@ -93,7 +93,10 @@ describe('static and entry html pages', () => {
     expect(titles.size).toBe(ERROR_PAGES.length)
   })
 
-  it('includes required legal, contact, attribution and storage details', () => {
+  it('includes required legal, contact, attribution, error copy, robots and storage details', () => {
+    const index = readWebFile('index.html')
+    expect(extractTitle(index)).toBe('Circuit Sketcher - Interactive Circuit Lab')
+
     const about = readWebFile('about.html')
     expect(about).toContain('Paul Falstad')
     expect(about).toContain('%CJS_REPO%')
@@ -101,18 +104,43 @@ describe('static and entry html pages', () => {
     expect(about).toContain('/circuitjs/COPYING.txt')
     expect(about).toContain('IBM Plex Sans')
     expect(about).toContain('Chakra Petch')
+    expect(about).toContain('Gemini')
+    expect(about).toContain('/privacy')
 
     const contact = readWebFile('contact.html')
     expect(contact).toContain('mailto:ahmedashraaff113@gmail.com')
+    expect(contact).toContain('%GITHUB_ISSUES_URL%')
 
     const cookies = readWebFile('cookies.html')
     for (const key of ['cs_oauth', 'cs_session', 'cs_pending_circuit', 'cs_cookie_notice_dismissed']) {
       expect(cookies).toContain(key)
     }
+    expect(cookies).toContain('/api/auth')
+    expect(cookies).toContain('10 min')
+    expect(cookies).toContain('14 days')
 
     const privacy = readWebFile('privacy.html')
     expect(privacy).toContain('Gemini')
     expect(privacy).toContain('14 days')
+    expect(privacy).toContain('Not collected: email, analytics, or tracking')
+
+    const terms = readWebFile('terms.html')
+    expect(terms).toContain('MIT')
+    expect(terms).toContain('GPL')
+
+    const page500 = readWebFile('500.html')
+    expect(page500).toContain('<h1>Something went wrong</h1>')
+    expect(page500).toMatch(/<button[^>]*data-reload[^>]*>Try again<\/button>/)
+    expect(page500).toContain('/contact')
+
+    const maint = readWebFile('maintenance.html')
+    expect(maint).toContain('<h1>Temporarily unavailable</h1>')
+    expect(maint).toMatch(/<button[^>]*data-reload[^>]*>Try again<\/button>/)
+    expect(maint).toContain('/contact')
+
+    const robots = readWebFile('public/robots.txt')
+    expect(robots).toContain('Disallow: /api/')
+    expect(robots).toContain('Sitemap: https://circuit-sketcher.duckdns.org/sitemap.xml')
   })
 
   it('lists the exact 6 public urls in sitemap.xml', () => {

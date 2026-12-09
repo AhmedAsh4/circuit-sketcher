@@ -50,7 +50,7 @@ describe('injectPageVars', () => {
   }
 
   it('substitutes CircuitJS placeholders and removes the issues block when URL is unset', () => {
-    const html = '<a href="%CJS_REPO%/tree/%CJS_COMMIT%">%CJS_COMMIT_SHORT%</a><!-- issues --><a href="%ISSUES_URL%">Issues</a><!-- /issues -->'
+    const html = '<a href="%CJS_REPO%/tree/%CJS_COMMIT%">%CJS_COMMIT_SHORT%</a><!-- issues --><a href="%GITHUB_ISSUES_URL%">Issues</a><!-- /issues -->'
     const out = injectPageVars(html, { ...vars, issuesUrl: '' })
     expect(out).toBe(
       '<a href="https://github.com/pfalstad/circuitjs1/tree/602b43ac2c3b17ca7afcd6a2649ead84bec6054f">602b43a</a>',
@@ -58,7 +58,7 @@ describe('injectPageVars', () => {
   })
 
   it('fills the issues block and strips comment markers when URL is set', () => {
-    const html = '<p>Email</p><!-- issues --><a href="%ISSUES_URL%">GitHub issues</a><!-- /issues -->'
+    const html = '<p>Email</p><!-- issues --><a href="%GITHUB_ISSUES_URL%">GitHub issues</a><!-- /issues -->'
     const out = injectPageVars(html, { ...vars, issuesUrl: 'https://github.com/org/repo/issues' })
     expect(out).toBe('<p>Email</p><a href="https://github.com/org/repo/issues">GitHub issues</a>')
   })

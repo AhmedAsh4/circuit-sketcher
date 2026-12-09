@@ -66,16 +66,16 @@
                   <td><code>cs_session</code></td>
                   <td class="num">Cookie (HttpOnly)</td>
                   <td>
-                    Links your browser to your signed-in GitHub or Google account and daily run quota. Cleared on sign
-                    out or session expiry.
+                    Links your browser to your signed-in GitHub or Google account and daily run quota (14 days lifetime,
+                    or cleared earlier on sign out).
                   </td>
                 </tr>
                 <tr>
                   <td><code>cs_oauth</code></td>
                   <td class="num">Cookie (HttpOnly)</td>
                   <td>
-                    Short-lived OAuth state and PKCE verifier used only while completing login at the provider. Cleared
-                    immediately on callback.
+                    Short-lived OAuth state and PKCE verifier scoped to <code>/api/auth</code> (10 min lifetime) and
+                    cleared immediately on callback.
                   </td>
                 </tr>
                 <tr>

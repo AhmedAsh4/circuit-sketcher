@@ -53,6 +53,7 @@
             Opening the bench, switching example circuits, inspecting replays, and running deterministic schematic
             checks do not require an account and do not create any user record or tracking profile.
           </p>
+          <p>Not collected: email, analytics, or tracking data.</p>
         </section>
 
         <section class="page-section">
@@ -60,9 +61,10 @@
           <p>When you choose to sign in with GitHub or Google OAuth to start live agent runs, we store:</p>
           <ul>
             <li>The identity provider name (GitHub or Google) and your provider user ID.</li>
-            <li>Your public display name and, when supplied by the provider, your email address.</li>
-            <li>An opaque session identifier cookie (<code>cs_session</code>) and your daily run count.</li>
+            <li>Your public display name.</li>
+            <li>Sessions, thread ownership, run checkpoints (with circuit XML and agent messages), and daily run counts.</li>
           </ul>
+          <p>Not collected: email, analytics, or tracking data (we request <code>read:user</code> on GitHub and basic profile only, and do not store email addresses in Postgres).</p>
         </section>
 
         <section class="page-section">
@@ -100,7 +102,8 @@
           <h2>Deletion and inquiries</h2>
           <p>
             To delete your account record and run history or ask a privacy question, email
-            <a href="mailto:ahmedashraaff113@gmail.com">ahmedashraaff113@gmail.com</a>.
+            <a href="mailto:ahmedashraaff113@gmail.com">ahmedashraaff113@gmail.com</a>
+            with your GitHub or Google provider display name.
           </p>
         </section>
       </main>
