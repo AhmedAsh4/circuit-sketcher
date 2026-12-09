@@ -97,10 +97,19 @@ it('disables Approve with my values until a value changes or when it is invalid'
   const input = host.querySelector<HTMLInputElement>('input[type="number"]')!
   type(input, '1000')
   expect(button('Approve with my values').disabled).toBe(false)
+  expect(input.getAttribute('aria-invalid')).toBeNull()
+
   type(input, '0')
   expect(button('Approve with my values').disabled).toBe(true)
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  const posId = input.getAttribute('aria-describedby')!
+  expect(document.getElementById(posId)?.textContent).toBe('Enter a positive number.')
+
   type(input, '')
   expect(button('Approve with my values').disabled).toBe(true)
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  const numId = input.getAttribute('aria-describedby')!
+  expect(document.getElementById(numId)?.textContent).toBe('Enter a valid number.')
 })
 
 it('has no number field for ops without a numeric value', () => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CheckResponse } from './checkLoop'
+import { InspectorFooter } from './InspectorFooter'
 import { IssueList } from './IssueList'
 import type { Decision } from './opText'
 import type { RunView } from './runState'
@@ -54,6 +55,7 @@ export function Inspector({
         </section>
       )}
       <RunPanel view={view} onDecision={onDecision} previewNote={previewNote} proof={proof} />
+      <InspectorFooter />
     </>
   )
 }

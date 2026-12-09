@@ -112,3 +112,14 @@ it('postCheck maps network TypeError to NETWORK and hides 502 status codes', asy
   expect(msg).not.toMatch(/HTTP\s*5\d\d/i)
   vi.unstubAllGlobals()
 })
+
+it('reset clears lastSent so re-loading the previous drawing checks again', async () => {
+  const post = vi.fn(async () => ({}))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: () => {}, onError: () => {}, debounceMs: 0 })
+  loop.trigger(); await vi.advanceTimersByTimeAsync(1)
+  expect(post).toHaveBeenCalledTimes(1)
+  loop.reset()
+  loop.trigger(); await vi.advanceTimersByTimeAsync(1)
+  expect(post).toHaveBeenCalledTimes(2)
+})

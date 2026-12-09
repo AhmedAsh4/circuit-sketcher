@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearPending, peekPending, signIn, type PendingCircuit, type Provider } from './auth'
+import { BootSheet } from './BootSheet'
 import { createCheckLoop, postCheck, type CheckLoop, type CheckResponse } from './checkLoop'
 import { circuitjsUrl, skinCircuitJS, snapshotSvg, stripSimState, waitForSim, type Sim } from './circuitjs'
+import { ConfirmDialog } from './ConfirmDialog'
+import { CookieNotice } from './CookieNotice'
 import { messageFor } from './errors'
 import { GALLERY } from './gallery'
 import { Inspector } from './Inspector'
@@ -36,6 +39,7 @@ export default function App() {
   const nextNoticeId = useRef(1)
 
   const [sim, setSim] = useState<Sim | null>(null)
+  const [bootFailed, setBootFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CheckResponse | null>(null)
   const [stale, setStale] = useState(false)
@@ -45,6 +49,7 @@ export default function App() {
   const [proof, setProof] = useState<Proof | null>(null)
   const [notices, setNotices] = useState<Notice[]>([])
   const [promptKind, setPromptKind] = useState<'sign-in' | 'paused' | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'example'; next: number } | { kind: 'sign-out' } | null>(null)
 
   const pending = useRef<Pending | null>(null)
   const activeRef = useRef(false)
@@ -106,7 +111,7 @@ export default function App() {
   useEffect(() => {
     const frame = iframe.current
     if (!frame) return
-    waitForSim(frame).then((s) => { skinCircuitJS(frame); setSim(s) }, (err: Error) => setError(err.message))
+    waitForSim(frame).then((s) => { skinCircuitJS(frame); setSim(s) }, () => setBootFailed(true))
   }, [])
 
   useEffect(() => {
@@ -165,6 +170,7 @@ export default function App() {
     if (restored && restored.example !== example) return
     let cancelled = false
     reset()
+    loop.current?.reset()
     baseline.current = null
     setEdited(Boolean(restored?.edited))
     const xml = restored ? restored.xml : GALLERY[example].xml
@@ -194,7 +200,7 @@ export default function App() {
     signIn(provider, { example, xml, edited: isDrawingEdited() })
   }
 
-  async function handleSignOut() {
+  async function performSignOut() {
     reset()
     setPromptKind(null)
     try {
@@ -203,6 +209,34 @@ export default function App() {
     } catch (err) {
       pushNotice('error', messageFor(err))
     }
+  }
+
+  function handleSignOut() {
+    if (view.status === 'awaiting') {
+      setConfirm({ kind: 'sign-out' })
+      return
+    }
+    void performSignOut()
+  }
+
+  function applyExampleSwitch(next: number) {
+    pending.current = null
+    setProof(null)
+    setPromptKind(null)
+    setResult(null)
+    setMarkedSvg(null)
+    setError(null)
+    setStale(false)
+    setEdited(false)
+    setExample(next)
+  }
+
+  function requestExampleSwitch(next: number) {
+    if (isDrawingEdited()) {
+      setConfirm({ kind: 'example', next })
+      return
+    }
+    applyExampleSwitch(next)
   }
 
   function watchReplay() {
@@ -267,23 +301,14 @@ export default function App() {
         example={example}
         locked={active}
         auth={auth}
-        onExample={(next) => {
-          pending.current = null
-          setProof(null)
-          setPromptKind(null)
-          setResult(null)
-          setMarkedSvg(null)
-          setError(null)
-          setStale(false)
-          setEdited(false)
-          setExample(next)
-        }}
+        onExample={requestExampleSwitch}
         onSignIn={handleSignIn}
-        onSignOut={() => void handleSignOut()}
+        onSignOut={handleSignOut}
       />
       <main>
         <div className="stage">
           <iframe ref={iframe} title="CircuitJS" src={circuitjsUrl(__CJS_ENTRY__)} />
+          {sim === null && <BootSheet failed={bootFailed} onReload={() => window.location.reload()} />}
           {active && <div className="overlay" role="status"><span className="band">{band}</span></div>}
           {showing && (
             <button type="button" className="band-toggle" onClick={() => void run.togglePreview()}>
@@ -308,6 +333,24 @@ export default function App() {
           />
         </aside>
       </main>
+      <CookieNotice />
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm?.kind === 'sign-out' ? 'Sign out now?' : 'Discard your edits?'}
+        body={
+          confirm?.kind === 'sign-out'
+            ? 'The proposed fix waiting for your approval will be dropped.'
+            : 'Switching examples replaces your drawing.'
+        }
+        confirmLabel={confirm?.kind === 'sign-out' ? 'Sign out' : 'Discard and switch'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          const current = confirm
+          setConfirm(null)
+          if (current?.kind === 'example') applyExampleSwitch(current.next)
+          else if (current?.kind === 'sign-out') void performSignOut()
+        }}
+      />
     </div>
   )
 }

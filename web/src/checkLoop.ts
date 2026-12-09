@@ -34,7 +34,7 @@ export type CheckLoopOptions = {
   debounceMs?: number
 }
 
-export type CheckLoop = { trigger(): void; pause(): void; resume(): void; dispose(): void }
+export type CheckLoop = { trigger(): void; pause(): void; resume(): void; reset(): void; dispose(): void }
 
 export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
   const { exportCircuit, post, onResult, onError, debounceMs = 300 } = opts
@@ -82,6 +82,12 @@ export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
       if (!paused) return
       paused = false
       this.trigger()
+    },
+    reset() {
+      sent++
+      lastSent = null
+      clearTimeout(timer)
+      inFlight?.abort()
     },
     dispose() {
       sent++

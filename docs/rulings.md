@@ -204,3 +204,4 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-09: `_run_config(thread_id, user_id=None)` keeps `user_id` optional so `tests/test_feedback.py` tests keep calling `_run_config("t1")`, while `_stream` always passes `session.user.id`.
 - 2026-12-09: A saved `cs_pending_circuit` entry in `sessionStorage` marks an OAuth sign-in attempt so the returning bench shows `Signed in as {display_name}.` once (unless `auth_error` is present).
 - 2026-12-09: Restoring an edited `cs_pending_circuit` sets `baseline` from `stripSimState(GALLERY[example].xml)` so the restored drawing stays marked edited even if the user later undoes changes back to the example; accepted edge.
+- 2026-12-09: `CheckLoop.reset()` clears `lastSent` and aborts any in-flight check on example switch (`App.tsx`), preventing an example switched away from and back before the 300 ms debounce from staying stuck on loading skeletons.

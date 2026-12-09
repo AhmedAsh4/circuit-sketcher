@@ -64,6 +64,13 @@ function sseStream(events: string[]): ReadableStream<Uint8Array> {
 }
 
 beforeEach(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', '') }
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open') }
+  }
+  localStorage.clear()
   sessionStorage.clear()
   fetchCalls = []
   logoutCsrf = null
@@ -92,6 +99,9 @@ beforeEach(() => {
     }
     if (url === '/api/threads/t1/runs') {
       return new Response(sseStream(['event: done\ndata: {"outcome":"Fixed.","edits":[]}\n\n']), { status: 200 })
+    }
+    if (url === '/api/preview') {
+      return new Response(JSON.stringify({ circuitjs: '<cir preview="1"/>' }), { status: 200 })
     }
     if (url === '/api/auth/logout') {
       logoutCsrf = (init?.headers as Record<string, string> | undefined)?.['X-CSRF-Token'] ?? null
@@ -231,4 +241,95 @@ it('disables Fix it when quota is spent, offers Watch replay, handles 401 and Si
   await waitForEffects()
   expect(host.textContent).toContain('Your session ended. Sign in again to run live fixes.')
   expect(host.querySelector('header button[aria-label="Sign in with GitHub"]')).toBeTruthy()
+})
+
+it('confirms example switch only when edited, and confirms sign-out over a pending approval', async () => {
+  authCfg = {
+    liveRuns: true,
+    providers: ['github'],
+    user: { id: 'u1', provider: 'github', display_name: 'alice' },
+    csrf: 'csrf-tok',
+    quota: { used: 0, limit: 10, remaining: 10, resets_at: '2026-12-10T00:00:00Z', global_exhausted: false },
+  }
+
+  act(() => { root.render(<App />) })
+  await waitForButton('Fix it')
+
+  const select = host.querySelector<HTMLSelectElement>('select[aria-label="Start from an example"]')!
+  // Unedited switch opens no dialog.
+  act(() => {
+    select.value = '1'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await waitForEffects(100)
+  expect(host.querySelector('dialog')?.open).toBeFalsy()
+  expect(select.value).toBe('1')
+
+  // Edited switch opens dialog; Cancel keeps drawing and snaps select back; Confirm switches.
+  simState.xml = '<cir user-edit="1"/>'
+  act(() => {
+    select.value = '0'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  const dialog = host.querySelector('dialog')!
+  expect(dialog.open).toBe(true)
+  expect(dialog.textContent).toContain('Discard your edits?')
+  expect(select.value).toBe('1')
+  act(() => { button('Cancel').click() })
+  expect(dialog.open).toBe(false)
+  expect(select.value).toBe('1')
+  expect(simState.xml).toBe('<cir user-edit="1"/>')
+
+  act(() => {
+    select.value = '0'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  act(() => { button('Discard and switch').click() })
+  await waitForEffects(100)
+  expect(dialog.open).toBe(false)
+  expect(select.value).toBe('0')
+
+  // Start a run that pauses for approval, then click Sign out -> asks confirmation.
+  const fixBtn = await waitForButton('Fix it')
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/config') return new Response(JSON.stringify({ live_runs: true, providers: ['github'] }), { status: 200 })
+    if (url === '/api/auth/me') return new Response(JSON.stringify({ user: authCfg.user, csrf_token: 'c', quota: authCfg.quota }), { status: 200 })
+    if (url === '/api/check') return new Response(JSON.stringify(checkPayload), { status: 200 })
+    if (url === '/api/threads') return new Response(JSON.stringify({ thread_id: 't1' }), { status: 200 })
+    if (url === '/api/preview') return new Response(JSON.stringify({ circuitjs: '<cir preview="1"/>' }), { status: 200 })
+    if (url === '/api/threads/t1/runs') {
+      return new Response(sseStream([
+        'event: approval\ndata: {"proposal":{"ops":[{"op":"remove_component","component":"D1"}],"reason":"r"},"issues":[]}\n\n',
+      ]), { status: 200 })
+    }
+    if (url === '/api/auth/logout') {
+      logoutCsrf = (init?.headers as Record<string, string> | undefined)?.['X-CSRF-Token'] ?? null
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+    throw new Error(`unexpected ${url}`)
+  }))
+
+  act(() => { fixBtn.click() })
+  await waitForButton('Approve')
+
+  logoutCsrf = null
+  act(() => { button('Sign out').click() })
+  expect(dialog.open).toBe(true)
+  expect(dialog.textContent).toContain('Sign out now?')
+  expect(dialog.textContent).toContain('The proposed fix waiting for your approval will be dropped.')
+  expect(logoutCsrf).toBeNull()
+
+  act(() => { [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Sign out')!.click() })
+  await waitForEffects()
+  expect(logoutCsrf).toBe('c')
+  expect(host.textContent).toContain('Signed out.')
+})
+
+it('renders inspector footer legal links and boot sheet while sim loads', async () => {
+  act(() => { root.render(<App />) })
+  expect(host.querySelector('.boot-sheet')?.textContent).toContain('Loading circuit bench...')
+  for (const href of ['/about', '/contact', '/privacy', '/terms', '/cookies']) {
+    expect(host.querySelector(`footer a[href="${href}"]`)).toBeTruthy()
+  }
+  await waitForEffects(80)
 })
