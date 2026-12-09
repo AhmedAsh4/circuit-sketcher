@@ -87,3 +87,34 @@ def test_concurrent_lease_race(pg_pool):
 
     assert results.count(True) == 1
     assert results.count(False) == 9
+
+
+def test_api_runs_enforces_postgres_quota_and_releases_lease(monkeypatch, pg_pool, make_lab, fixture_text):
+    from fastapi.testclient import TestClient
+
+    from circuit_sketcher.api import app as app_module
+    from circuit_sketcher.api.limits import RateLimiter
+    from tests.auth_helpers import sign_in
+
+    monkeypatch.setenv("LIVE_RUNS", "1")
+    monkeypatch.setenv("USER_DAILY_RUNS", "1")
+    monkeypatch.setenv("GLOBAL_DAILY_RUNS", "10")
+    monkeypatch.setattr(app_module, "SIM", None)
+    store = PostgresAuthStore(pg_pool)
+    monkeypatch.setitem(app_module.app.state._state, "auth_store", store)
+    monkeypatch.setitem(app_module.app.state._state, "limiter", RateLimiter())
+    monkeypatch.setitem(app_module.app.state._state, "lab", make_lab())
+    client = TestClient(app_module.app)
+    user, csrf = sign_in(client, store, name="pg-alice", provider_user_id="pg-a1")
+    client.headers["X-CSRF-Token"] = csrf
+    xml = fixture_text("circuitjs/led_no_resistor.xml")
+
+    tid1 = client.post("/api/threads").json()["thread_id"]
+    r1 = client.post(f"/api/threads/{tid1}/runs", json={"circuitjs": xml, "request": "fix"})
+    assert r1.status_code == 200
+    assert "event: approval" in r1.text
+
+    tid2 = client.post("/api/threads").json()["thread_id"]
+    r2 = client.post(f"/api/threads/{tid2}/runs", json={"circuitjs": xml, "request": "fix"})
+    assert r2.status_code == 429
+    assert store.acquire_lease(tid2, user.id, "probe", ttl_s=10) is True

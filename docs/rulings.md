@@ -199,3 +199,6 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-09: `app.state.auth_limiter` uses `RateLimiter(rate=0.5, burst=10)` per client IP on `/api/auth/login/*` and `/api/auth/callback/*`.
 - 2026-12-09: `load_oauth_config(os.environ)` is read per request (like `live_runs()`) and validated once in `_lifespan` so misconfigured env stops startup and test monkeypatches take effect immediately.
 - 2026-12-09: Invalid or non-positive `USER_DAILY_RUNS` / `GLOBAL_DAILY_RUNS` env values log a warning and fall back to the defaults `(10, 100)` instead of crashing or allowing unbounded runs.
+- 2026-12-09: In `reserve_run`, the per-user daily cap is checked before the global daily cap so the more specific message wins when both limits are hit at once.
+- 2026-12-09: The active-run lease TTL is 300 s; a run longer than 5 minutes can be overtaken, accepted because model calls time out well before 5 minutes.
+- 2026-12-09: `_run_config(thread_id, user_id=None)` keeps `user_id` optional so `tests/test_feedback.py` tests keep calling `_run_config("t1")`, while `_stream` always passes `session.user.id`.
