@@ -56,8 +56,8 @@ def app_url(tmp_path_factory):
         yield os.environ["BASE_URL"].rstrip("/"), True
         return
     sim_up = _sim_worker_up()
-    env = {"LIVE_RUNS": ""}  # a replay must not depend on the live flag
-    with serve_app(tmp_path_factory.mktemp("servers"), env, sim_unavailable=not sim_up) as base:
+    env = {"LIVE_RUNS": "1"}
+    with serve_app(tmp_path_factory.mktemp("servers"), env, sim_unavailable=not sim_up, scripted=True) as base:
         yield base, sim_up
 
 
