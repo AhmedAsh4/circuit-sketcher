@@ -15,6 +15,7 @@ Segment = tuple[Point, Point]
 GROUND = "0"
 _Z_OFFSETS = range(16, 129, 16)
 _BODY_INFLATE = 8  # a multi-pin body is the box around its posts, grown by this much
+_WIRE_BODY_CLEARANCE = 24  # preferred perpendicular gap between a routed wire and a parallel body
 _GROUND_DROP = 32
 _GROUND_DIRECTIONS = ((0, 1), (1, 0), (-1, 0), (0, -1))  # down, right, left, up
 
@@ -266,11 +267,28 @@ class NoRoute(ValueError):
     """No straight, L or Z route exists; raised instead of the fallback when routing is strict."""
 
 
+def wire_runs_beside_body(s: Segment, body: Segment, margin: int = _WIRE_BODY_CLEARANCE) -> bool:
+    """True when axis-aligned `s` runs parallel to `body` inside its span closer than `margin` px."""
+    (sx1, sy1), (sx2, sy2) = s
+    (bx1, by1), (bx2, by2) = body
+    if sx1 == sx2 and bx1 == bx2 and 0 < abs(sx1 - bx1) < margin:
+        return max(min(sy1, sy2), min(by1, by2) + _BODY_INFLATE) < min(max(sy1, sy2), max(by1, by2) - _BODY_INFLATE)
+    if sy1 == sy2 and by1 == by2 and 0 < abs(sy1 - by1) < margin:
+        return max(min(sx1, sx2), min(bx1, bx2) + _BODY_INFLATE) < min(max(sx1, sx2), max(bx1, bx2) - _BODY_INFLATE)
+    return False
+
+
 def _route(p: Point, q: Point, node: str, blocked: Blocked, strict: bool = False) -> list[Segment]:
+    fallback: list[Segment] | None = None
     for path in _paths(p, q):
         segs = [(a, b) for a, b in zip(path, path[1:]) if a != b]
         if segs and all(blocked.allows(s, node) for s in segs):
-            return segs
+            if fallback is None:
+                fallback = segs
+            if not any(wire_runs_beside_body(s, b) for s in segs for b in blocked.two_pin):
+                return segs
+    if fallback is not None:
+        return fallback
     if strict:
         raise NoRoute(f"no orthogonal route for node {node} from {p} to {q}")
     # ponytail: diagonal fallback, add a grid router (A*) if the corpus test ever hits it

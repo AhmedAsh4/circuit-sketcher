@@ -156,3 +156,19 @@ def test_kept_ground_symbol_on_a_post_of_another_node_raises():
     check_grounds(grounds, {})
     with pytest.raises(ValueError):
         check_grounds(grounds, {(0, 0): "a"})
+
+
+def test_route_prefers_offset_clear_of_parallel_two_pin_body():
+    posts = {(0, 0): "a", (192, 0): "a", (128, 0): "b"}
+    out = connect([{(0, 0)}, {(192, 0)}], "a", Blocked(posts, bodies=[((0, 0), (128, 0))]))
+    assert out
+    horizontal_ys = [b.y1 for b in out if b.y1 == b.y2 and min(b.x1, b.x2) < 128 < max(b.x1, b.x2)]
+    assert horizontal_ys and all(abs(y) >= 24 for y in horizontal_ys)
+
+
+def test_route_falls_back_to_16px_offset_when_wider_offsets_are_blocked():
+    posts = {(0, 0): "a", (192, 0): "a", (128, 0): "b"}
+    posts.update({(64, s * d): "c" for d in range(32, 129, 16) for s in (1, -1)})
+    out = connect([{(0, 0)}, {(192, 0)}], "a", Blocked(posts, bodies=[((0, 0), (128, 0))]))
+    assert out and all(b.x1 == b.x2 or b.y1 == b.y2 for b in out)
+    assert any(b.y1 == b.y2 and abs(b.y1) == 16 for b in out)
