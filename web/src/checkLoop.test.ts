@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createCheckLoop } from './checkLoop'
+import { createCheckLoop, postCheck } from './checkLoop'
+import { NETWORK } from './errors'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
@@ -100,4 +101,25 @@ it('resume without a pause does not check', async () => {
   const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: () => {}, onError: () => {}, debounceMs: 0 })
   loop.resume(); await vi.advanceTimersByTimeAsync(10)
   expect(post).not.toHaveBeenCalled()
+})
+
+it('postCheck maps network TypeError to NETWORK and hides 502 status codes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+  await expect(postCheck('<cir/>', new AbortController().signal)).rejects.toThrow(NETWORK)
+
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('bad gateway', { status: 502 })))
+  const msg = await postCheck('<cir/>', new AbortController().signal).catch((e: unknown) => (e as Error).message)
+  expect(msg).not.toMatch(/HTTP\s*5\d\d/i)
+  vi.unstubAllGlobals()
+})
+
+it('reset clears lastSent so re-loading the previous drawing checks again', async () => {
+  const post = vi.fn(async () => ({}))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const loop = createCheckLoop({ exportCircuit: () => 'same', post: post as any, onResult: () => {}, onError: () => {}, debounceMs: 0 })
+  loop.trigger(); await vi.advanceTimersByTimeAsync(1)
+  expect(post).toHaveBeenCalledTimes(1)
+  loop.reset()
+  loop.trigger(); await vi.advanceTimersByTimeAsync(1)
+  expect(post).toHaveBeenCalledTimes(2)
 })

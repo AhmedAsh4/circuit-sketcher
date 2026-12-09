@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { describeParts, numberField, opValueText, withNumber, type Decision, type EditOp, type Proposal } from './opText'
+import { useId, useState } from 'react'
+import { describeParts, numberField, opValueText, withNumber, type Decision, type EditOp, type NumberField, type Proposal } from './opText'
 
 type Props = {
   proposal: Proposal
@@ -19,16 +19,24 @@ function draftOps(ops: EditOp[], drafts: Drafts): EditOp[] {
   return ops.map((op, i) => (drafts[i] === undefined ? op : withNumber(op, Number(drafts[i]))))
 }
 
+function fieldError(field: NumberField | null, raw: string | undefined): string | null {
+  if (raw === undefined) return null
+  if (field === null) return 'Enter a valid number.'
+  const trimmed = raw.trim()
+  if (trimmed === '') return 'Enter a valid number.'
+  const n = Number(trimmed)
+  if (!Number.isFinite(n)) return 'Enter a valid number.'
+  if (field.positive && n <= 0) return 'Enter a positive number.'
+  return null
+}
+
 function valid(ops: EditOp[], drafts: Drafts): boolean {
   const touched = Object.keys(drafts).map(Number)
-  return touched.length > 0 && touched.every((i) => {
-    const field = numberField(ops[i])
-    const n = drafts[i].trim() === '' ? NaN : Number(drafts[i])
-    return field !== null && Number.isFinite(n) && (!field.positive || n > 0)
-  })
+  return touched.length > 0 && touched.every((i) => fieldError(numberField(ops[i]), drafts[i]) === null)
 }
 
 export function ApprovalCard({ proposal, onDecision, readOnly = false, decision = null, previewNote = null }: Props) {
+  const baseId = useId()
   const [drafts, setDrafts] = useState<Drafts>({})
   return (
     <section className="approval" aria-label="Proposed fix">
@@ -43,6 +51,8 @@ export function ApprovalCard({ proposal, onDecision, readOnly = false, decision 
           {proposal.ops.map((op, i) => {
             const { change, part, detail } = describeParts(op)
             const field = readOnly ? null : numberField(op)
+            const err = field ? fieldError(field, drafts[i]) : null
+            const errId = `${baseId}-err-${i}`
             return (
               <tr key={i}>
                 <td>{change}</td>
@@ -51,10 +61,20 @@ export function ApprovalCard({ proposal, onDecision, readOnly = false, decision 
                 <td className="op-value">
                   {field ? (
                     <>
-                      <input type="number" step="any" className="num" value={drafts[i] ?? String(field.value)}
-                        aria-label={`Value for ${field.label}${field.unit ? ` (${field.unit})` : ''}`}
-                        onChange={(e) => setDrafts({ ...drafts, [i]: e.target.value })} />
-                      {field.unit && <span className="unit">{field.unit}</span>}
+                      <div className="op-field">
+                        <input
+                          type="number"
+                          step="any"
+                          className="num"
+                          value={drafts[i] ?? String(field.value)}
+                          aria-label={`Value for ${field.label}${field.unit ? ` (${field.unit})` : ''}`}
+                          aria-invalid={err ? 'true' : undefined}
+                          aria-describedby={err ? errId : undefined}
+                          onChange={(e) => setDrafts({ ...drafts, [i]: e.target.value })}
+                        />
+                        {field.unit && <span className="unit">{field.unit}</span>}
+                      </div>
+                      {err && <span id={errId} className="op-error">{err}</span>}
                     </>
                   ) : <span className="num">{opValueText(op)}</span>}
                 </td>

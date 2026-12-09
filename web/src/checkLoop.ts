@@ -1,4 +1,5 @@
 // Debounced POST of the drawn circuit to /api/check; only the newest answer is delivered.
+import { httpMessage, messageFor } from './errors'
 
 export type Issue = {
   code: string
@@ -33,7 +34,7 @@ export type CheckLoopOptions = {
   debounceMs?: number
 }
 
-export type CheckLoop = { trigger(): void; pause(): void; resume(): void; dispose(): void }
+export type CheckLoop = { trigger(): void; pause(): void; resume(): void; reset(): void; dispose(): void }
 
 export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
   const { exportCircuit, post, onResult, onError, debounceMs = 300 } = opts
@@ -59,7 +60,7 @@ export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
     } catch (err) {
       if (mine !== sent || controller.signal.aborted) return
       lastSent = null // let the same drawing be sent again
-      onError(err instanceof Error ? err.message : String(err))
+      onError(messageFor(err))
     }
   }
 
@@ -82,6 +83,12 @@ export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
       paused = false
       this.trigger()
     },
+    reset() {
+      sent++
+      lastSent = null
+      clearTimeout(timer)
+      inFlight?.abort()
+    },
     dispose() {
       sent++
       clearTimeout(timer)
@@ -92,13 +99,19 @@ export function createCheckLoop(opts: CheckLoopOptions): CheckLoop {
 
 // POST /api/check; a non-2xx reply becomes an Error carrying the server's plain `detail`.
 export async function postCheck(xml: string, signal: AbortSignal): Promise<CheckResponse> {
-  const res = await fetch('/api/check', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ circuitjs: xml }),
-    signal,
-  })
+  let res: Response
+  try {
+    res = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ circuitjs: xml }),
+      signal,
+    })
+  } catch (err) {
+    if (signal.aborted) throw err
+    throw new Error(messageFor(err))
+  }
   const body = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : `The check failed (HTTP ${res.status}).`)
+  if (!res.ok) throw new Error(httpMessage(res.status, body?.detail, 'The check could not be completed. Try again.'))
   return body as CheckResponse
 }

@@ -3,7 +3,7 @@
 # through the caddy.service drop-in bootstrap.sh writes. Caddy never sees the app's secrets.
 # The admin endpoint stays on (default localhost:2019): deploy.sh's `systemctl reload-or-restart
 # caddy` runs the package unit's `caddy reload`, which posts the new config to it.
-{$SITE_HOST} {
+(security_headers) {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -14,6 +14,33 @@
 		#   blob: for images, media and workers: CircuitJS uses URL.createObjectURL.
 		#   connect-src 'self' also covers the run and replay SSE streams (same origin).
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+	}
+}
+
+{$SITE_HOST} {
+	import security_headers
+
+	@maintenance {
+		file {
+			root /
+			try_files /srv/circuit-sketcher/maintenance.on
+		}
+		not path /api/health /assets/* /circuitjs/* /favicon.svg /favicon.ico /apple-touch-icon.png /og-image.png /robots.txt /maintenance.html
+	}
+
+	handle @maintenance {
+		handle /api/* {
+			header Content-Type application/json
+			respond `{"detail": "Circuit Sketcher is temporarily down for maintenance. Try again shortly."}` 503
+		}
+		handle {
+			root * /srv/circuit-sketcher/web
+			header Retry-After 120
+			rewrite * /maintenance.html
+			file_server {
+				status 503
+			}
+		}
 	}
 
 	handle /api/* {
@@ -27,7 +54,45 @@
 	handle {
 		encode zstd gzip
 		root * /srv/circuit-sketcher/web
-		try_files {path} /index.html
+		try_files {path} {path}.html {path}/index.html
 		file_server
+	}
+
+	handle_errors {
+		import security_headers
+		handle /api/* {
+			@upstream expression `{err.status_code} in [502, 503, 504]`
+			handle @upstream {
+				header Content-Type application/json
+				respond `{"detail": "Circuit Sketcher is restarting. Try again shortly."}` {err.status_code}
+			}
+			handle {
+				header Content-Type application/json
+				respond `{"detail": "Something went wrong on our side. Try again."}` {err.status_code}
+			}
+		}
+		handle {
+			root * /srv/circuit-sketcher/web
+			@404 expression `{err.status_code} == 404`
+			handle @404 {
+				rewrite * /404.html
+				file_server {
+					status 404
+				}
+			}
+			@maint expression `{err.status_code} in [502, 503, 504]`
+			handle @maint {
+				rewrite * /maintenance.html
+				file_server {
+					status 503
+				}
+			}
+			handle {
+				rewrite * /500.html
+				file_server {
+					status 500
+				}
+			}
+		}
 	}
 }

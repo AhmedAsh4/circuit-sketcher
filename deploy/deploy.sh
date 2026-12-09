@@ -41,6 +41,29 @@ rel=$base/releases/$sha
 prev=$(readlink -f "$base/current" 2>/dev/null || true)
 [ "$prev" = "$rel" ] && prev=""  # redeploying the live release: nothing to fall back to
 
+# >>> guard
+SUDO=${SUDO-sudo}
+ENV_FILE=${ENV_FILE:-/etc/circuit-sketcher/env}
+env_value() {
+	local name=$1 val
+	val=$($SUDO sed -n "s/^${name}=//p" "$ENV_FILE" | tail -n 1 | tr -d '\r')
+	val=${val#\"}
+	val=${val%\"}
+	val=${val#\'}
+	val=${val%\'}
+	printf '%s' "$val"
+}
+live_on() {
+	[ "$(env_value LIVE_RUNS)" = 1 ]
+}
+has_auth_store() {
+	[ -f "$1/src/circuit_sketcher/api/store.py" ]
+}
+may_activate() {
+	! live_on || has_auth_store "$1"
+}
+# <<< guard
+
 step() {  # name, command...
 	local name=$1 t=$SECONDS
 	shift
@@ -65,6 +88,13 @@ setup_db() {
 		-p WorkingDirectory="$rel" -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
 		-p NoNewPrivileges=yes -p RuntimeMaxSec=90 \
 		"$rel/.venv/bin/python" -m circuit_sketcher.graph.checkpoint setup
+	if has_auth_store "$rel"; then
+		sudo systemd-run --quiet --pipe --wait --collect \
+			-p User=circuit -p Group=circuit -p EnvironmentFile=/etc/circuit-sketcher/env \
+			-p WorkingDirectory="$rel" -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
+			-p NoNewPrivileges=yes -p RuntimeMaxSec=90 \
+			"$rel/.venv/bin/python" -m circuit_sketcher.api.store setup
+	fi
 }
 
 start_worker() {
@@ -90,9 +120,10 @@ activate() {  # release dir
 }
 
 smoke() {
-	local site url i cfg
-	site=$(sudo sed -n 's/^SITE_HOST=//p' /etc/circuit-sketcher/env)
+	local site url i cfg live_flag auth_me status_code tmp_404
+	site=$(env_value SITE_HOST)
 	url="https://$site"
+	live_flag=$(live_on && echo 1 || echo 0)
 	# --resolve: hit Caddy on this host, so the check does not depend on NAT hairpinning.
 	for i in $(seq 45); do  # the first deploy waits for Caddy to get its certificate
 		curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health" >/dev/null 2>&1 && break
@@ -100,16 +131,38 @@ smoke() {
 	done
 	curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/health" || return 1
 	echo
-	# LIVE_RUNS must stay unset in production (Plan 4 turns it on); a stray value fails the deploy.
 	cfg=$(curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/config") || return 1
-	if [ "$cfg" != '{"live_runs":false}' ]; then
-		echo "config: expected {\"live_runs\":false}, got $cfg" >&2
-		return 1
-	fi
+	python3 - "$cfg" "$live_flag" <<'PY' || return 1
+import json, sys
+data = json.loads(sys.argv[1])
+want_live = sys.argv[2] == "1"
+assert data.get("live_runs") is want_live, f"live_runs expected {want_live}, got {data}"
+if want_live:
+    assert data.get("providers"), f"live_runs=true requires non-empty providers, got {data}"
+PY
 	echo "config: $cfg"
+	if has_auth_store "$rel"; then
+		auth_me=$(curl -fsS --resolve "$site:443:127.0.0.1" "$url/api/auth/me") || return 1
+		printf '%s' "$auth_me" | grep -qF '"user":null' || return 1
+		status_code=$(curl -sS -o /dev/null -w "%{http_code}" --resolve "$site:443:127.0.0.1" -X POST \
+			-H 'Content-Type: application/json' -d '{}' "$url/api/threads") || return 1
+		if [ "$live_flag" = 1 ]; then
+			[ "$status_code" = 401 ] || { echo "POST /api/threads expected 401, got $status_code" >&2; return 1; }
+		else
+			[ "$status_code" = 403 ] || { echo "POST /api/threads expected 403, got $status_code" >&2; return 1; }
+		fi
+	fi
 	# Every check ends in `|| return 1`: smoke runs under `if !`, where errexit is off.
 	check led_no_resistor.xml LED_NO_RESISTOR || return 1
 	check led_ok.xml '"sim":{"ok":true' || return 1  # the sim worker answers
+	if has_auth_store "$rel"; then
+		[ "$(curl -sS -o /dev/null -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/privacy")" = 200 ] || return 1
+		tmp_404=$(mktemp) || return 1
+		status_code=$(curl -sS -o "$tmp_404" -w "%{http_code}" --resolve "$site:443:127.0.0.1" "$url/does-not-exist") || { rm -f "$tmp_404"; return 1; }
+		[ "$status_code" = 404 ] || { echo "404 page expected status 404, got $status_code" >&2; rm -f "$tmp_404"; return 1; }
+		grep -qF "Page not found" "$tmp_404" || { rm -f "$tmp_404"; return 1; }
+		rm -f "$tmp_404"
+	fi
 }
 
 check() {  # fixture, text the response must contain
@@ -127,6 +180,7 @@ prune() {  # keep the newest 3 releases, never the live one
 }
 
 total=$SECONDS
+may_activate "$rel" || { echo "refusing: LIVE_RUNS=1 and $sha has no auth store" >&2; exit 1; }
 step "api deps" build_api
 # Before anything is switched: if the tables cannot be made, the live release is untouched.
 step "database setup" setup_db || { echo "database setup failed; nothing was activated" >&2; exit 1; }
@@ -135,10 +189,15 @@ step "activate" activate "$rel"
 if ! step "smoke" smoke; then
 	echo "smoke check failed" >&2
 	if [ -n "$prev" ]; then
-		echo "rolling back to $prev" >&2
-		rel=$prev
-		start_worker  # the previous release's worker image, not the one just built
-		activate "$prev"
+		if may_activate "$prev"; then
+			echo "rolling back to $prev" >&2
+			rel=$prev
+			start_worker  # the previous release's worker image, not the one just built
+			activate "$prev"
+		else
+			sudo systemctl stop circuit-sketcher-api
+			echo "API stopped: will not roll back to a pre-auth release with LIVE_RUNS=1" >&2
+		fi
 	fi
 	exit 1
 fi

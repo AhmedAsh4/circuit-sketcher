@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Circuit Sketcher Brand Asset Canvas</title>
+    <link rel="stylesheet" href="/web/node_modules/@fontsource/chakra-petch/latin-600.css" />
+    <link rel="stylesheet" href="/web/node_modules/@fontsource/ibm-plex-sans/latin-400.css" />
+    <link rel="stylesheet" href="/web/node_modules/@fontsource/ibm-plex-sans/latin-500.css" />
+    <link rel="stylesheet" href="/web/node_modules/@fontsource/ibm-plex-mono/latin-500.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --paper: #f5f7fa;
+        --paper-2: #edf1f5;
+        --ink: #0d3970;
+        --ink-2: #35547a;
+        --muted: #556f8e;
+        --pencil: #a50002;
+        --rule: rgba(13, 57, 112, 0.85);
+        --rule-2: rgba(13, 57, 112, 0.16);
+        --grid: rgba(13, 57, 112, 0.06);
+        --grid-2: rgba(13, 57, 112, 0.14);
+      }
+
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background-color: var(--paper);
+        background-image:
+          linear-gradient(var(--grid-2) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-2) 1px, transparent 1px),
+          linear-gradient(var(--grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+        color: var(--ink);
+        font-family: "IBM Plex Sans", sans-serif;
+      }
+
+      .sheet {
+        width: 100%;
+        height: 100%;
+        padding: 40px;
+      }
+
+      .frame {
+        width: 100%;
+        height: 100%;
+        border: 2px solid var(--ink);
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        grid-template-rows: 1fr auto;
+      }
+
+      .copy {
+        padding: 56px 48px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 20px;
+        border-right: 1px solid var(--rule-2);
+      }
+
+      .eyebrow {
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 500;
+        font-size: 16px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-2);
+      }
+
+      h1 {
+        font-family: "Chakra Petch", sans-serif;
+        font-weight: 600;
+        font-size: 64px;
+        line-height: 1.04;
+        text-transform: uppercase;
+        color: var(--ink);
+      }
+
+      .subtitle {
+        font-size: 24px;
+        line-height: 1.45;
+        color: var(--ink-2);
+        max-width: 28ch;
+      }
+
+      .diagram {
+        background: var(--paper-2);
+        padding: 44px 40px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .diagram-label {
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 500;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+
+      .proof {
+        border-top: 1px solid var(--rule-2);
+        padding-top: 20px;
+      }
+
+      .proof-row {
+        display: flex;
+        justify-content: space-between;
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 500;
+        font-size: 16px;
+        margin-bottom: 14px;
+      }
+
+      .before-val {
+        color: var(--pencil);
+      }
+
+      .strip {
+        position: relative;
+        height: 28px;
+      }
+
+      .strip-axis {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 14px;
+        height: 1px;
+        background: var(--rule);
+      }
+
+      .strip-limit {
+        position: absolute;
+        left: 62%;
+        top: 2px;
+        bottom: 2px;
+        width: 1px;
+        background: var(--rule);
+      }
+
+      .strip-after {
+        position: absolute;
+        left: 44%;
+        top: 6px;
+        width: 4px;
+        height: 16px;
+        background: var(--ink);
+      }
+
+      .strip-before {
+        position: absolute;
+        left: 94%;
+        top: 7px;
+        width: 2px;
+        height: 14px;
+        background: var(--pencil);
+      }
+
+      .titleblock {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        border-top: 2px solid var(--ink);
+        background: var(--paper-2);
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 500;
+        font-size: 15px;
+      }
+
+      .titleblock div {
+        padding: 14px 20px;
+        border-right: 1px solid var(--rule-2);
+      }
+
+      .titleblock div:last-child {
+        border-right: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <div class="frame">
+        <div class="copy">
+          <div class="eyebrow">Browser Electronic Bench</div>
+          <h1>Circuit Sketcher</h1>
+          <p class="subtitle">
+            Draw schematics in CircuitJS, catch wiring errors early, and verify proposed fixes in ngspice.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="diagram-label">D1 · Forward Current Proof</div>
+          <svg viewBox="0 0 360 170" width="360" height="170" aria-hidden="true">
+            <circle cx="68" cy="83" r="22" stroke="#0d3970" stroke-width="3" fill="none" />
+            <path d="M68 72 V80 M64 76 H72 M64 92 H72" stroke="#0d3970" stroke-width="2.5" fill="none" />
+            <path d="M68 61 V30 H122 L130 16 L142 44 L154 16 L166 44 L178 16 L186 30 H250 V66" stroke="#0d3970" stroke-width="3" fill="none" stroke-linejoin="miter" />
+            <polygon points="234,66 266,66 250,96" fill="none" stroke="#0d3970" stroke-width="3" />
+            <line x1="232" y1="96" x2="268" y2="96" stroke="#0d3970" stroke-width="3" />
+            <path d="M250 96 V136 H68 V105" stroke="#0d3970" stroke-width="3" fill="none" />
+            <path d="M168 136 V152 M152 152 H184 M159 159 H177" stroke="#0d3970" stroke-width="3" fill="none" />
+            <path d="M278 72 L294 56 M294 56 H284 M294 56 V66" stroke="#a50002" stroke-width="2.5" fill="none" />
+            <path d="M286 84 L302 68 M302 68 H292 M302 68 V78" stroke="#a50002" stroke-width="2.5" fill="none" />
+          </svg>
+          <div class="proof">
+            <div class="proof-row">
+              <span class="before-val">Before: 184 mA</span>
+              <span>Limit: 20 mA</span>
+              <span>After: 6.4 mA</span>
+            </div>
+            <div class="strip">
+              <div class="strip-axis"></div>
+              <div class="strip-limit"></div>
+              <div class="strip-after"></div>
+              <div class="strip-before"></div>
+            </div>
+          </div>
+        </div>
+        <div class="titleblock">
+          <div>CIRCUIT-SKETCHER.DUCKDNS.ORG</div>
+          <div>NGSPICE VERIFIED</div>
+          <div>WHITEPRINT · SHEET 01</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

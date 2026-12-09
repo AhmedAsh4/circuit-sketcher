@@ -2,7 +2,7 @@ import type { CheckResponse } from './checkLoop'
 
 type Props = { result: CheckResponse | null }
 
-const EMPTY_DRAWING = 'Draw a part or load an example. Checks run as you edit'
+const EMPTY_DRAWING = 'Draw a part or load an example. Checks run as you edit.'
 const SKELETON_ROWS = 3
 const SEVERITY_WORDS = { error: 'Error', warning: 'Warning' } as const
 

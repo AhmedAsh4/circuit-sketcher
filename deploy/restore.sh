@@ -37,13 +37,29 @@ case $file in
 esac | as_pg pg_restore "${restore_flags[@]}" --dbname "$db"
 
 echo "restored $(basename "$file") into $db"
-missing=0
+missing_cp=0
 for table in checkpoints checkpoint_blobs checkpoint_writes; do
 	if [ "$(as_pg psql -X -q -t -A -d "$db" -c "SELECT to_regclass('public.$table') IS NOT NULL")" = t ]; then
 		echo "$table: $(as_pg psql -X -q -t -A -d "$db" -c "SELECT count(*) FROM $table") rows"
 	else
 		echo "$table: missing"
-		missing=1
+		missing_cp=1
 	fi
 done
-[ "$missing" = 0 ] || { echo "a checkpoint table is missing from the restore" >&2; exit 1; }
+[ "$missing_cp" = 0 ] || { echo "a checkpoint table is missing from the restore" >&2; exit 1; }
+
+auth_present=0
+auth_missing=0
+for table in users oauth_states sessions threads daily_runs; do
+	if [ "$(as_pg psql -X -q -t -A -d "$db" -c "SELECT to_regclass('public.$table') IS NOT NULL")" = t ]; then
+		echo "$table: $(as_pg psql -X -q -t -A -d "$db" -c "SELECT count(*) FROM $table") rows"
+		auth_present=$((auth_present + 1))
+	else
+		echo "$table: missing"
+		auth_missing=$((auth_missing + 1))
+	fi
+done
+if [ "$auth_present" -gt 0 ] && [ "$auth_missing" -gt 0 ]; then
+	echo "partial auth schema in restore ($auth_present of 5 tables present)" >&2
+	exit 1
+fi

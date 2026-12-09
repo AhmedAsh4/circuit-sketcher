@@ -3,6 +3,7 @@ import { act, createElement, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Sim } from './circuitjs'
+import { NETWORK } from './errors'
 import type { EditOp } from './opText'
 import { previewXml } from './preview'
 import { openStream, type SseEvent } from './runStream'
@@ -237,4 +238,13 @@ it('restores the drawing if an approve resume fails or ends without canvas_updat
   await act(async () => { hook.decide({ type: 'approve' }); await new Promise((r) => setTimeout(r, 30)) })
   expect(s2.drawn()).toBe('BEFORE2')
   expect(hook.preview.mode).toBe('none')
+})
+
+it('previewXml maps network TypeError to NETWORK and hides 502 status codes', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+  await expect(previewXml('<cir/>', [])).rejects.toThrow(NETWORK)
+
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('bad gateway', { status: 502 })))
+  const msg = await previewXml('<cir/>', []).catch((e: unknown) => (e as Error).message)
+  expect(msg).not.toMatch(/HTTP\s*5\d\d/i)
 })

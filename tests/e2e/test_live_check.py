@@ -24,7 +24,7 @@ def app_url(tmp_path_factory):
     if os.environ.get("BASE_URL"):
         yield os.environ["BASE_URL"].rstrip("/"), False
         return
-    with serve_app(tmp_path_factory.mktemp("servers"), {}, sim_unavailable=True) as base:
+    with serve_app(tmp_path_factory.mktemp("servers"), {"LIVE_RUNS": "1"}, sim_unavailable=True, scripted=True) as base:
         yield base, True
 
 
