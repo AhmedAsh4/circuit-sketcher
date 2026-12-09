@@ -1,18 +1,14 @@
-# deploy - the VM and how releases reach it
+# deploy/ - VM bootstrap, Caddy, deploy and restore
 
-One job: put a git ref live on the VM, and take it back if it fails. The owner's steps and commands are in [README.md](README.md); this file only routes.
+Single Oracle Free VM setup (`cs-vm`), fail-closed live-run deployment, Caddy clean URLs/maintenance/error pages, nightly Postgres backups, and 8-table restore drill. See [README.md](README.md).
 
-## Map
-- `bootstrap.sh`: one-time VM setup, including Postgres 16 and `DATABASE_URL`; safe to run again.
-- `deploy.sh <ref>`: builds web and CircuitJS on the PC, uploads, creates the checkpoint tables, starts the worker, swaps the release, runs the smoke check, and rolls back on its own if the check fails. Rollback is the same command with an earlier ref.
-- `backup.sh`, `restore.sh`, `systemd/*backup*`: nightly pg_dump to `/var/lib/circuit-sketcher-backups` on the VM at 03:30 UTC, 14 days kept, and the restore drill.
-- `Caddyfile`, `systemd/`, `backup.sh`, `restore.sh`: installed by `deploy.sh` on every deploy.
-- Measured numbers: [docs/design-notes/deploy-baseline.md](../docs/design-notes/deploy-baseline.md).
+## Files
 
-## Inputs
-- Outside the repo: the SSH host alias cs-vm in the owner's SSH config, the env file /etc/circuit-sketcher/env on the VM (`SITE_HOST`, `SIM_WORKER_URL`, `DATABASE_URL` from bootstrap, model and LangSmith keys), /etc/circuit-sketcher/caddy.env (`SITE_HOST` only, for Caddy, from bootstrap).
-
-Do NOT load: `.superpowers/deploy/` logs unless debugging a deploy.
-
-## Check
-`deploy.sh` exits 0 only when the smoke check passed (health, `/api/config` is `{"live_runs":false}`, a static rule issue, and a sim answer). Then run `BASE_URL=https://circuit-sketcher.duckdns.org uv run pytest -m e2e tests/e2e/test_live_check.py`.
+| File | Purpose |
+|---|---|
+| `bootstrap.sh` | One-time idempotent VM bootstrap (Postgres 16, Caddy, Docker, uv, systemd, iptables, caddy.env) |
+| `deploy.sh` | Local web build + SSH release upload + `# >>> guard` fail-closed `LIVE_RUNS=1` check + smoke |
+| `Caddyfile` | HTTPS site config: `(security_headers)` CSP, `@maintenance` 503 handler, clean HTML URLs, JSON/HTML `handle_errors` |
+| `backup.sh` | Daily `pg_dump` compressed archive with 14-day retention |
+| `restore.sh` | Restore dump into `circuit_restore` and verify 3 checkpoint + 5 auth/quota tables |
+| `systemd/` | Unit files for FastAPI (`circuit-sketcher-api.service`) and backups |
