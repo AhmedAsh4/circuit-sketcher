@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { NETWORK } from './errors'
 import { openStream, parseSse } from './runStream'
 
 async function* chunks(...parts: string[]) { for (const p of parts) yield p }
@@ -64,4 +65,22 @@ it('throws the server detail with the status on a non-2xx reply', async () => {
   expect(err).toBeInstanceOf(Error)
   expect((err as Error).message).toBe('No such replay.')
   expect((err as { status?: number }).status).toBe(404)
+})
+
+it('merges extra headers on POST, calls onOpen, and translates network and 5xx errors', async () => {
+  const fetchMock = vi.fn(async () => new Response(streamOf('event: done\ndata: {"outcome":"ok","edits":[]}\n\n'), { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onOpen = vi.fn()
+  await collect(openStream('/api/threads/t1/runs', { a: 1 }, undefined, { 'X-CSRF-Token': 'tok' }, onOpen))
+  expect(onOpen).toHaveBeenCalledTimes(1)
+  const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+  expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBe('tok')
+
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('oops', { status: 502 })))
+  const err502 = await collect(openStream('/api/x', {})).catch((e: unknown) => e)
+  expect((err502 as Error).message).not.toMatch(/HTTP\s*\d/i)
+
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+  const netErr = await collect(openStream('/api/x', {})).catch((e: unknown) => e)
+  expect((netErr as Error).message).toBe(NETWORK)
 })

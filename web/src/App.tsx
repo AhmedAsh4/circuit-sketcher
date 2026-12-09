@@ -9,8 +9,10 @@ import { touchedParts } from './opText'
 import { ProofPanel } from './ProofPanel'
 import { TopBar } from './TopBar'
 import { useFrameFocus } from './useFrameFocus'
-import { SIGN_IN_NOTICE, useRun } from './useRun'
+import { useRun } from './useRun'
 import './app.css'
+
+const SIGN_IN_NOTICE = 'Live fixes need sign-in, coming soon. Load an example to watch a replay.'
 
 const WORKING = 'The agent is working. The drawing is read-only until it finishes'
 const WAITING = 'Waiting for your approval. The drawing is read-only until it finishes'
@@ -38,7 +40,7 @@ export default function App() {
   const pending = useRef<Pending | null>(null)
   const activeRef = useRef(false)
   const statusRef = useRef<string>('idle')
-  const run = useRun(sim)
+  const run = useRun(sim, { onNoReplay: () => run.notice(SIGN_IN_NOTICE) })
   const { active, reset } = run
   const { view, preview } = run
 

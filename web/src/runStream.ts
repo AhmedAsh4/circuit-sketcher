@@ -1,4 +1,5 @@
 // Server-sent events over fetch: POST /api/threads/... streams cannot use EventSource.
+import { httpMessage, messageFor } from './errors'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type SseEvent = { event: string; data: any }
@@ -62,15 +63,28 @@ async function* decoded(body: ReadableStream<Uint8Array>): AsyncIterable<string>
 }
 
 // POSTs `body` as JSON when given, else GETs. A non-2xx reply throws an HttpError with the
-// server's plain `detail`.
-export async function* openStream(url: string, body?: unknown, signal?: AbortSignal): AsyncIterable<SseEvent> {
-  const res = await fetch(url, body === undefined
-    ? { method: 'GET', signal }
-    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+// server's plain `detail` or a friendly message.
+export async function* openStream(
+  url: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  headers?: Record<string, string>,
+  onOpen?: () => void,
+): AsyncIterable<SseEvent> {
+  let res: Response
+  try {
+    res = await fetch(url, body === undefined
+      ? (headers ? { method: 'GET', headers, signal } : { method: 'GET', signal })
+      : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal })
+  } catch (err) {
+    if (signal?.aborted) throw err
+    throw new Error(messageFor(err))
+  }
   if (!res.ok) {
     const detail = await res.json().then((b) => (typeof b?.detail === 'string' ? b.detail : null), () => null)
-    throw new HttpError(detail ?? `The request failed (HTTP ${res.status}).`, res.status)
+    throw new HttpError(httpMessage(res.status, detail, 'The request failed. Try again.'), res.status)
   }
   if (!res.body) throw new HttpError('The server sent no stream.', res.status)
+  onOpen?.()
   yield* parseSse(decoded(res.body))
 }

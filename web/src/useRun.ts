@@ -1,30 +1,51 @@
 // Drives one agent run, live or replayed, and keeps the drawing in step with it.
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Sim } from './circuitjs'
+import { httpMessage, messageFor } from './errors'
 import type { Decision, EditOp } from './opText'
 import { previewXml } from './preview'
 import { initialRun, isActive, runReducer } from './runState'
 import { HttpError, openStream, type SseEvent } from './runStream'
 
-export const SIGN_IN_NOTICE = 'Live fixes need sign-in, coming soon. Load an example to watch a replay.'
-
 type Source = (signal: AbortSignal) => AsyncIterable<SseEvent>
+
+export type UseRunOptions = {
+  csrf?: string | null
+  onHttpError?: (status: number, message: string) => void
+  onRunStarted?: () => void
+  onNoReplay?: () => void
+}
 
 // What the canvas shows while a proposal waits: nothing special, the proposal, or the user's own drawing.
 export type PreviewState = { mode: 'none' | 'proposal' | 'current'; error: string | null }
 const NO_PREVIEW: PreviewState = { mode: 'none', error: null }
 
-async function createThread(signal: AbortSignal): Promise<string> {
-  const res = await fetch('/api/threads', { method: 'POST', signal })
+async function createThread(signal: AbortSignal, csrf?: string | null): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch('/api/threads', {
+      method: 'POST',
+      headers: csrf ? { 'X-CSRF-Token': csrf } : undefined,
+      signal,
+    })
+  } catch (err) {
+    if (signal.aborted) throw err
+    throw new Error(messageFor(err))
+  }
   const body = await res.json().catch(() => null)
-  if (!res.ok || typeof body?.thread_id !== 'string') {
-    throw new Error(typeof body?.detail === 'string' ? body.detail : `Could not start a run (HTTP ${res.status}).`)
+  if (!res.ok) {
+    throw new HttpError(httpMessage(res.status, body?.detail, 'Could not start a live fix. Try again.'), res.status)
+  }
+  if (typeof body?.thread_id !== 'string') {
+    throw new Error('The server sent a reply this page could not read.')
   }
   return body.thread_id
 }
 
-export function useRun(sim: Sim | null) {
+export function useRun(sim: Sim | null, opts: UseRunOptions = {}) {
   const [view, dispatch] = useReducer(runReducer, initialRun)
+  const optsRef = useRef(opts)
+  useEffect(() => { optsRef.current = opts })
   const controller = useRef<AbortController | null>(null)
   const thread = useRef<string | null>(null)
   const [preview, setPreviewState] = useState<PreviewState>(NO_PREVIEW)
@@ -79,7 +100,7 @@ export function useRun(sim: Sim | null) {
       if (signal.aborted) return
       shown.current = null
       proposed.current = null
-      setPreview({ mode: 'none', error: err instanceof Error ? err.message : String(err) })
+      setPreview({ mode: 'none', error: messageFor(err) })
     }
   }, [sim, setPreview])
 
@@ -122,18 +143,30 @@ export function useRun(sim: Sim | null) {
       if (mine.signal.aborted) return
       if (previewMode.current !== 'none') await restore()
       if (mine.signal.aborted || onFail?.(err)) return
-      dispatch({ type: 'failed', message: err instanceof Error ? err.message : String(err), at: performance.now() })
+      const message = messageFor(err)
+      if (err instanceof HttpError && (err.status === 401 || err.status === 429)) {
+        optsRef.current.onHttpError?.(err.status, message)
+      }
+      dispatch({ type: 'failed', message, at: performance.now() })
     }
   }, [sim, cancel, setPreview, showProposal, commit, restore])
 
   const startLive = useCallback(() => {
     if (!sim) return
     const xml = sim.exportCircuit()
+    const csrf = optsRef.current.csrf
+    const headers = csrf ? { 'X-CSRF-Token': csrf } : undefined
     begin(xml)
     dispatch({ type: 'started', at: performance.now() })
     void drive(async function* (signal) {
-      thread.current = await createThread(signal)
-      yield* openStream(`/api/threads/${thread.current}/runs`, { circuitjs: xml, request: 'fix' }, signal)
+      thread.current = await createThread(signal, csrf)
+      yield* openStream(
+        `/api/threads/${thread.current}/runs`,
+        { circuitjs: xml, request: 'fix' },
+        signal,
+        headers,
+        () => optsRef.current.onRunStarted?.(),
+      )
     })
   }, [sim, drive, begin])
 
@@ -143,7 +176,8 @@ export function useRun(sim: Sim | null) {
     dispatch({ type: 'started', at: performance.now() })
     void drive((signal) => openStream(`/api/replays/${encodeURIComponent(galleryId)}`, undefined, signal), (err) => {
       if (!(err instanceof HttpError) || err.status !== 404) return false
-      dispatch({ type: 'notice', text: SIGN_IN_NOTICE })
+      dispatch({ type: 'reset' })
+      optsRef.current.onNoReplay?.()
       return true
     })
   }, [drive, begin])
@@ -152,10 +186,12 @@ export function useRun(sim: Sim | null) {
   const decide = useCallback(async (decision: Decision) => {
     if (!thread.current) return
     const id = thread.current
+    const csrf = optsRef.current.csrf
+    const headers = csrf ? { 'X-CSRF-Token': csrf } : undefined
     commit(decision)
     dispatch({ type: 'decided', decision })
     if (decision.type === 'reject') await restore()
-    void drive((signal) => openStream(`/api/threads/${id}/resume`, decision, signal))
+    void drive((signal) => openStream(`/api/threads/${id}/resume`, decision, signal, headers))
   }, [drive, commit, restore])
 
   const notice = useCallback((text: string) => { cancel(); begin(''); dispatch({ type: 'notice', text }) }, [cancel, begin])
