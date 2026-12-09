@@ -1,0 +1,79 @@
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { Plugin } from 'vite'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+export const PAGES = {
+  index: resolve(HERE, 'index.html'),
+  about: resolve(HERE, 'about.html'),
+  contact: resolve(HERE, 'contact.html'),
+  privacy: resolve(HERE, 'privacy.html'),
+  terms: resolve(HERE, 'terms.html'),
+  cookies: resolve(HERE, 'cookies.html'),
+  '404': resolve(HERE, '404.html'),
+  '500': resolve(HERE, '500.html'),
+  maintenance: resolve(HERE, 'maintenance.html'),
+} as const
+
+export type PageVars = {
+  cjsRepo: string
+  cjsCommit: string
+  issuesUrl?: string
+}
+
+// Map extensionless clean routes like /about to /about.html; trailing slashes and unknown paths stay null (404).
+export function resolveCleanUrl(url: string): string | null {
+  const qIdx = url.indexOf('?')
+  const pathname = qIdx >= 0 ? url.slice(0, qIdx) : url
+  const search = qIdx >= 0 ? url.slice(qIdx) : ''
+  if (pathname === '/') return `/index.html${search}`
+  if (pathname === '/api' || pathname.startsWith('/api/')) return null
+  if (pathname.endsWith('/')) return null
+  const slug = pathname.slice(1)
+  if (!slug || slug.includes('/') || slug.includes('.')) return null
+  if (!Object.hasOwn(PAGES, slug)) return null
+  return `/${slug}.html${search}`
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+export function injectPageVars(html: string, vars: PageVars): string {
+  const issuesUrl = vars.issuesUrl?.trim() ?? ''
+  const withIssues = html.replace(/<!--\s*issues\s*-->([\s\S]*?)<!--\s*\/issues\s*-->/g, (_m, inner: string) =>
+    issuesUrl ? inner.replaceAll('%ISSUES_URL%', escapeHtmlAttr(issuesUrl)) : '',
+  )
+  return withIssues
+    .replaceAll('%CJS_REPO%', escapeHtmlAttr(vars.cjsRepo))
+    .replaceAll('%CJS_COMMIT%', escapeHtmlAttr(vars.cjsCommit))
+    .replaceAll('%CJS_COMMIT_SHORT%', escapeHtmlAttr(vars.cjsCommit.slice(0, 7)))
+}
+
+export function pagesPlugin(vars: PageVars): Plugin {
+  const rewriteMiddleware = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url) {
+      const target = resolveCleanUrl(req.url)
+      if (target) req.url = target
+    }
+    next()
+  }
+
+  return {
+    name: 'circuit-sketcher-pages',
+    transformIndexHtml(html) {
+      return injectPageVars(html, vars)
+    },
+    configureServer(server) {
+      server.middlewares.use(rewriteMiddleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewriteMiddleware)
+    },
+  }
+}

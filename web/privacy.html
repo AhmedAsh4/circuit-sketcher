@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy - Circuit Sketcher</title>
+    <meta
+      name="description"
+      content="What data Circuit Sketcher collects on sign-in, how schematics and LLM prompts are handled, and backup retention details."
+    />
+    <link rel="canonical" href="https://circuit-sketcher.duckdns.org/privacy" />
+    <meta property="og:title" content="Privacy Policy - Circuit Sketcher" />
+    <meta
+      property="og:description"
+      content="What data Circuit Sketcher collects on sign-in, how schematics and LLM prompts are handled, and backup retention details."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://circuit-sketcher.duckdns.org/privacy" />
+    <meta property="og:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <meta property="og:site_name" content="Circuit Sketcher" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Privacy Policy - Circuit Sketcher" />
+    <meta
+      name="twitter:description"
+      content="What data Circuit Sketcher collects on sign-in, how schematics and LLM prompts are handled, and backup retention details."
+    />
+    <meta name="twitter:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="module" src="/src/pages.ts"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="page-topbar">
+        <a class="page-brand" href="/">Circuit Sketcher</a>
+        <nav class="page-nav" aria-label="Primary">
+          <a href="/">Bench</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </header>
+      <main class="page-main">
+        <header class="page-header">
+          <p class="page-eyebrow">Privacy Policy</p>
+          <h1>Privacy Policy</h1>
+          <p class="page-lead">Last updated 2026-12-09. Plain terms describing what Circuit Sketcher stores and sends.</p>
+        </header>
+
+        <section class="page-section">
+          <h2>Browsing and anonymous checks</h2>
+          <p>
+            Opening the bench, switching example circuits, inspecting replays, and running deterministic schematic
+            checks do not require an account and do not create any user record or tracking profile.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>Account sign-in data</h2>
+          <p>When you choose to sign in with GitHub or Google OAuth to start live agent runs, we store:</p>
+          <ul>
+            <li>The identity provider name (GitHub or Google) and your provider user ID.</li>
+            <li>Your public display name and, when supplied by the provider, your email address.</li>
+            <li>An opaque session identifier cookie (<code>cs_session</code>) and your daily run count.</li>
+          </ul>
+        </section>
+
+        <section class="page-section">
+          <h2>Schematics, run logs, and model providers</h2>
+          <p>
+            When you click Fix it on a live run, your current schematic XML, detected rule issues, ngspice verification
+            results, approval choices, and any thumbs-up or thumbs-down feedback are saved in our Postgres database and
+            may be logged to traces for debugging.
+          </p>
+          <p>
+            Live agent runs send your schematic structure and issue context to external inference providers: Google
+            Gemini (free tier primary) and Groq (fallback). Under Google Gemini free-tier terms, submitted prompt data
+            may be used by Google to improve its products. Do not submit confidential, proprietary, or sensitive designs.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>Backups and retention</h2>
+          <p>
+            Database backups are stored on the application server and automatically pruned after 14 days on a rolling
+            schedule. Signed-in accounts and associated run threads remain active until you request deletion.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>Essential cookies only</h2>
+          <p>
+            Circuit Sketcher uses essential cookies and browser storage only for sign-in, quota enforcement, preserving
+            your circuit across OAuth redirects, and remembering cookie-notice dismissal. See the
+            <a href="/cookies">Cookie Policy</a> for every key.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>Deletion and inquiries</h2>
+          <p>
+            To delete your account record and run history or ask a privacy question, email
+            <a href="mailto:ahmedashraaff113@gmail.com">ahmedashraaff113@gmail.com</a>.
+          </p>
+        </section>
+      </main>
+      <footer class="page-footer">
+        <nav aria-label="Footer">
+          <a href="/">Bench</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/privacy" aria-current="page">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/cookies">Cookies</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

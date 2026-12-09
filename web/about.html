@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About - Circuit Sketcher</title>
+    <meta
+      name="description"
+      content="How Circuit Sketcher checks schematics in real time, verifies AI-proposed fixes with ngspice, and credits open-source software and fonts."
+    />
+    <link rel="canonical" href="https://circuit-sketcher.duckdns.org/about" />
+    <meta property="og:title" content="About - Circuit Sketcher" />
+    <meta
+      property="og:description"
+      content="How Circuit Sketcher checks schematics in real time, verifies AI-proposed fixes with ngspice, and credits open-source software and fonts."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://circuit-sketcher.duckdns.org/about" />
+    <meta property="og:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <meta property="og:site_name" content="Circuit Sketcher" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="About - Circuit Sketcher" />
+    <meta
+      name="twitter:description"
+      content="How Circuit Sketcher checks schematics in real time, verifies AI-proposed fixes with ngspice, and credits open-source software and fonts."
+    />
+    <meta name="twitter:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="module" src="/src/pages.ts"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="page-topbar">
+        <a class="page-brand" href="/">Circuit Sketcher</a>
+        <nav class="page-nav" aria-label="Primary">
+          <a href="/">Bench</a>
+          <a href="/about" aria-current="page">About</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </header>
+      <main class="page-main">
+        <header class="page-header">
+          <p class="page-eyebrow">About</p>
+          <h1>Circuit Sketcher</h1>
+          <p class="page-lead">
+            An interactive electronics lab pairing browser schematic editing with deterministic electrical rules,
+            bounded ngspice simulation, and a human-approved repair agent.
+          </p>
+          <div class="page-actions">
+            <a class="btn-link primary" href="/">Open the bench</a>
+          </div>
+        </header>
+
+        <section class="page-section">
+          <h2>How checks and fixes work</h2>
+          <p>
+            Every time you draw or edit a part, Circuit Sketcher imports the schematic, runs deterministic rule checks
+            (missing ground, floating pins, unthrottled LEDs, overdrive, reversed rails), and runs a bounded ngspice
+            operating-point check when the simulator worker is reachable.
+          </p>
+          <p>
+            Deterministic replays let anyone walk through captured repair runs without signing in. Signed-in accounts
+            (GitHub or Google) can run live AI repair proposals under a daily run quota, inspect or edit proposed component
+            values before approval, and view measured ngspice proof strips comparing before and after.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>CircuitJS1 (GNU GPL v2+)</h2>
+          <p>
+            The schematic bench embeds CircuitJS1, Copyright (C) Paul Falstad and Iain Sharp,
+            built from
+            <a href="%CJS_REPO%/tree/%CJS_COMMIT%" target="_blank" rel="noreferrer">
+              commit <code>%CJS_COMMIT_SHORT%</code>
+            </a>
+            with one patch removing a third-party Dropbox script. Full license terms are in
+            <a href="/circuitjs/COPYING.txt" target="_blank" rel="noreferrer">COPYING</a>.
+          </p>
+          <p class="license-text">
+            Copyright (C) Paul Falstad and Iain Sharp<br />
+            This file is part of CircuitJS1.<br />
+            CircuitJS1 is free software: you can redistribute it and/or modify it under the terms of the GNU General
+            Public License as published by the Free Software Foundation, either version 2 of the License, or (at your
+            option) any later version.<br />
+            CircuitJS1 is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+            implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+            for more details.
+          </p>
+        </section>
+
+        <section class="page-section">
+          <h2>Typefaces (SIL Open Font License 1.1)</h2>
+          <p>Self-hosted web fonts used on the bench and documentation pages:</p>
+          <ul>
+            <li>IBM Plex Sans: Copyright 2019 IBM Corp. All rights reserved.</li>
+            <li>IBM Plex Mono: Copyright 2017 IBM Corp. All rights reserved.</li>
+            <li>
+              Chakra Petch: Copyright 2018 The Chakra Petch Project Authors
+              (https://github.com/m4rc1e/Chakra-Petch.git).
+            </li>
+          </ul>
+        </section>
+      </main>
+      <footer class="page-footer">
+        <nav aria-label="Footer">
+          <a href="/">Bench</a>
+          <a href="/about" aria-current="page">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/cookies">Cookies</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

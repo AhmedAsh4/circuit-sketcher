@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cookies &amp; Local Storage - Circuit Sketcher</title>
+    <meta
+      name="description"
+      content="Full list of essential cookies and browser storage keys used by Circuit Sketcher. No analytics or tracking."
+    />
+    <link rel="canonical" href="https://circuit-sketcher.duckdns.org/cookies" />
+    <meta property="og:title" content="Cookies &amp; Local Storage - Circuit Sketcher" />
+    <meta
+      property="og:description"
+      content="Full list of essential cookies and browser storage keys used by Circuit Sketcher. No analytics or tracking."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://circuit-sketcher.duckdns.org/cookies" />
+    <meta property="og:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <meta property="og:site_name" content="Circuit Sketcher" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Cookies &amp; Local Storage - Circuit Sketcher" />
+    <meta
+      name="twitter:description"
+      content="Full list of essential cookies and browser storage keys used by Circuit Sketcher. No analytics or tracking."
+    />
+    <meta name="twitter:image" content="https://circuit-sketcher.duckdns.org/og-image.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="module" src="/src/pages.ts"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="page-topbar">
+        <a class="page-brand" href="/">Circuit Sketcher</a>
+        <nav class="page-nav" aria-label="Primary">
+          <a href="/">Bench</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </header>
+      <main class="page-main">
+        <header class="page-header">
+          <p class="page-eyebrow">Cookies</p>
+          <h1>Cookies and browser storage</h1>
+          <p class="page-lead">
+            Circuit Sketcher sets strictly necessary storage keys only for sign-in, security, and restoring your unsaved
+            bench drawing across login redirects. There are no analytics, advertising, or third-party tracking cookies.
+          </p>
+        </header>
+
+        <section class="page-section">
+          <h2>Storage inventory</h2>
+          <div class="table-scroll">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Kind</th>
+                  <th>Purpose and lifetime</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>cs_session</code></td>
+                  <td class="num">Cookie (HttpOnly)</td>
+                  <td>
+                    Links your browser to your signed-in GitHub or Google account and daily run quota. Cleared on sign
+                    out or session expiry.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cs_oauth</code></td>
+                  <td class="num">Cookie (HttpOnly)</td>
+                  <td>
+                    Short-lived OAuth state and PKCE verifier used only while completing login at the provider. Cleared
+                    immediately on callback.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cs_pending_circuit</code></td>
+                  <td class="num">sessionStorage</td>
+                  <td>
+                    Holds your current schematic XML in the active tab while you sign in at GitHub or Google, then
+                    restores it when the bench reloads.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cs_cookie_notice_dismissed</code></td>
+                  <td class="num">localStorage</td>
+                  <td>
+                    Stores <code>1</code> when you dismiss the essential-cookie notice on the bench so the bar stays
+                    hidden on later visits.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="page-section">
+          <h2>Managing storage</h2>
+          <p>
+            You can browse replays and check circuits anonymously without signing in, in which case
+            <code>cs_session</code> and <code>cs_oauth</code> are never set. You can sign out at any time from the
+            bench top bar or clear site data in your browser settings.
+          </p>
+        </section>
+      </main>
+      <footer class="page-footer">
+        <nav aria-label="Footer">
+          <a href="/">Bench</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/cookies" aria-current="page">Cookies</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

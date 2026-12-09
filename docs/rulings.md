@@ -205,3 +205,7 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-09: A saved `cs_pending_circuit` entry in `sessionStorage` marks an OAuth sign-in attempt so the returning bench shows `Signed in as {display_name}.` once (unless `auth_error` is present).
 - 2026-12-09: Restoring an edited `cs_pending_circuit` sets `baseline` from `stripSimState(GALLERY[example].xml)` so the restored drawing stays marked edited even if the user later undoes changes back to the example; accepted edge.
 - 2026-12-09: `CheckLoop.reset()` clears `lastSent` and aborts any in-flight check on example switch (`App.tsx`), preventing an example switched away from and back before the 300 ms debounce from staying stuck on loading skeletons.
+- 2026-12-09: `CookieNotice` renders only on the interactive bench (`App.tsx`) and is omitted from the static info and legal pages (`about.html`, `contact.html`, `privacy.html`, `terms.html`, `cookies.html`), while `/cookies` documents all four keys directly.
+- 2026-12-09: Clean routes reject trailing slashes (`/about/` -> 404) in both `vite-pages.ts` and Caddy rather than redirecting, keeping a single canonical URL form.
+- 2026-12-09: `favicon.ico` packs 16x16 and 32x32 PNG-in-ICO frames via `scripts/render_brand_assets.py` (supported across modern browsers and Windows/macOS) rather than legacy BMP DIB icons.
+- 2026-12-09: Static subpage titles use `<Page> - Circuit Sketcher` (ASCII hyphen, never em dash) while the bench keeps `<title>Circuit Sketcher</title>` for backwards compatibility and unique SEO titles across all pages.
