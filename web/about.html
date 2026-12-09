@@ -28,6 +28,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="src/pages.css" />
     <script type="module" src="/src/pages.ts"></script>
   </head>
   <body>
@@ -42,12 +43,8 @@
       </header>
       <main class="page-main">
         <header class="page-header">
-          <p class="page-eyebrow">About</p>
           <h1>Circuit Sketcher</h1>
-          <p class="page-lead">
-            An interactive electronics lab pairing browser schematic editing with deterministic electrical rules,
-            bounded ngspice simulation, and a human-approved repair agent.
-          </p>
+          <p class="page-lead">Browser schematic editing with electrical rules, ngspice simulation, and verified repair proposals.</p>
           <div class="page-actions">
             <a class="btn-link primary" href="/">Open the bench</a>
           </div>
@@ -86,7 +83,7 @@
               commit <code>%CJS_COMMIT_SHORT%</code>
             </a>
             with one patch removing a third-party Dropbox script. Full license terms are in
-            <a href="/circuitjs/COPYING.txt" target="_blank" rel="noreferrer">COPYING</a>.
+            <a href="/circuitjs/COPYING.txt" target="_blank" rel="noreferrer">the CircuitJS1 license file</a>.
           </p>
           <p class="license-text">
             Copyright (C) Paul Falstad and Iain Sharp<br />
@@ -102,14 +99,13 @@
 
         <section class="page-section">
           <h2>Typefaces (SIL Open Font License 1.1)</h2>
-          <p>Self-hosted web fonts used on the bench and documentation pages:</p>
+          <p>
+            Self-hosted web fonts used across the bench and pages (full notices and license text in
+            <a href="/OFL.txt" target="_blank" rel="noreferrer">OFL.txt</a>):
+          </p>
           <ul>
-            <li>IBM Plex Sans: Copyright 2019 IBM Corp. All rights reserved.</li>
-            <li>IBM Plex Mono: Copyright 2017 IBM Corp. All rights reserved.</li>
-            <li>
-              Chakra Petch: Copyright 2018 The Chakra Petch Project Authors
-              (https://github.com/m4rc1e/Chakra-Petch.git).
-            </li>
+            <li>IBM Plex Sans (2019) and IBM Plex Mono (2017): IBM Corp.</li>
+            <li>Chakra Petch (2018): The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git).</li>
           </ul>
         </section>
       </main>

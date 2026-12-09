@@ -39,6 +39,7 @@ export default function App() {
   const nextNoticeId = useRef(1)
 
   const [sim, setSim] = useState<Sim | null>(null)
+  const simRef = useRef<Sim | null>(null)
   const [bootFailed, setBootFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CheckResponse | null>(null)
@@ -111,13 +112,14 @@ export default function App() {
   useEffect(() => {
     const frame = iframe.current
     if (!frame) return
-    waitForSim(frame).then((s) => { skinCircuitJS(frame); setSim(s) }, () => setBootFailed(true))
+    waitForSim(frame).then((s) => { simRef.current = s; skinCircuitJS(frame); setSim(s) }, () => setBootFailed(true))
   }, [])
 
   useEffect(() => {
-    if (!sim) return
+    const targetSim = simRef.current
+    if (!sim || !targetSim) return
     const checks = createCheckLoop({
-      exportCircuit: () => (lastExport.current = sim.exportCircuit()),
+      exportCircuit: () => (lastExport.current = targetSim.exportCircuit()),
       post: postCheck,
       onResult: (r) => {
         baseline.current ??= lastExport.current ? stripSimState(lastExport.current) : null
@@ -134,7 +136,7 @@ export default function App() {
         setStale(false)
         setResult(r)
         if (!r.issues.some((i) => i.severity === 'error')) setPromptKind(null)
-        snapshotSvg(sim).then((svg) => setMarkedSvg(addMarkers(svg, r.issues)), () => setMarkedSvg(null))
+        snapshotSvg(targetSim).then((svg) => setMarkedSvg(addMarkers(svg, r.issues)), () => setMarkedSvg(null))
       },
       onError: (err) => {
         pending.current = null
@@ -143,8 +145,8 @@ export default function App() {
       },
     })
     loop.current = checks
-    sim.onanalyze = checks.trigger
-    return () => { sim.onanalyze = undefined; checks.dispose() }
+    targetSim.onanalyze = checks.trigger
+    return () => { targetSim.onanalyze = undefined; checks.dispose() }
   }, [sim])
 
   // The agent edits the drawing while a run is active, so no checks run until it ends.
@@ -324,6 +326,7 @@ export default function App() {
             error={error}
             markedSvg={markedSvg}
             canFix={canFix}
+            bootFailed={bootFailed}
             fixDisabled={quotaKind !== null}
             fixPrompt={fixPromptNode}
             onFix={fixIt}

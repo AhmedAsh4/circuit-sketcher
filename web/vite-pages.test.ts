@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest'
-import { PAGES, injectPageVars, resolveCleanUrl } from './vite-pages'
+import { PAGES, injectPageVars, prepareDev404Html, resolveCleanUrl } from './vite-pages'
 
 describe('PAGES', () => {
   it('registers all nine html entry points', () => {
@@ -61,5 +61,12 @@ describe('injectPageVars', () => {
     const html = '<p>Email</p><!-- issues --><a href="%GITHUB_ISSUES_URL%">GitHub issues</a><!-- /issues -->'
     const out = injectPageVars(html, { ...vars, issuesUrl: 'https://github.com/org/repo/issues' })
     expect(out).toBe('<p>Email</p><a href="https://github.com/org/repo/issues">GitHub issues</a>')
+  })
+})
+
+describe('prepareDev404Html', () => {
+  it('rewrites relative stylesheet href="src/pages.css" to root-relative for nested dev 404 paths', () => {
+    const raw = '<link rel="stylesheet" href="src/pages.css" />'
+    expect(prepareDev404Html(raw)).toBe('<link rel="stylesheet" href="/src/pages.css" />')
   })
 })

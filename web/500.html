@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Server Error - Circuit Sketcher</title>
+    <meta name="description" content="Circuit Sketcher hit an unexpected server error." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="src/pages.css" />
     <script type="module" src="/src/pages.ts"></script>
   </head>
   <body>
@@ -22,11 +24,8 @@
       </header>
       <main class="page-main">
         <header class="page-header is-error">
-          <p class="page-eyebrow">Error 500</p>
           <h1>Something went wrong</h1>
-          <p class="page-lead">
-            The backend hit an unexpected error. Try again in a moment, or return to the bench.
-          </p>
+          <p class="page-lead">HTTP 500. The backend hit an unexpected error.</p>
           <div class="page-actions">
             <button type="button" class="btn-link primary" data-reload>Try again</button>
             <a class="btn-link" href="/">Return to bench</a>

@@ -16,7 +16,7 @@ export function BootSheet({ failed, onReload }: Props) {
   }
   return (
     <div className="boot-sheet" role="status" aria-live="polite">
-      <p>Loading circuit bench...</p>
+      <p>Loading circuit bench…</p>
       <div className="boot-rule" aria-hidden="true">
         <span className="boot-fill" />
       </div>

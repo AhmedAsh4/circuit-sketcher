@@ -15,7 +15,7 @@ afterEach(() => { act(() => root.unmount()); host.remove() })
 it('renders status loading sheet while initializing', () => {
   act(() => { root.render(<BootSheet failed={false} onReload={vi.fn()} />) })
   const status = host.querySelector('[role="status"]')!
-  expect(status.textContent).toContain('Loading circuit bench...')
+  expect(status.textContent).toContain('Loading circuit bench…')
   expect(host.querySelector('[role="alert"]')).toBeNull()
 })
 

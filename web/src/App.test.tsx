@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { PENDING_KEY, savePending, takePending } from './auth'
+import { waitForSim } from './circuitjs'
 import { GALLERY } from './gallery'
 
 const simState = vi.hoisted(() => ({
@@ -327,9 +328,17 @@ it('confirms example switch only when edited, and confirms sign-out over a pendi
 
 it('renders inspector footer legal links and boot sheet while sim loads', async () => {
   act(() => { root.render(<App />) })
-  expect(host.querySelector('.boot-sheet')?.textContent).toContain('Loading circuit bench...')
+  expect(host.querySelector('.boot-sheet')?.textContent).toContain('Loading circuit bench…')
   for (const href of ['/about', '/contact', '/privacy', '/terms', '/cookies']) {
     expect(host.querySelector(`footer a[href="${href}"]`)).toBeTruthy()
   }
   await waitForEffects(80)
+})
+
+it('suppresses issue loading skeletons when CircuitJS boot fails', async () => {
+  vi.mocked(waitForSim).mockRejectedValueOnce(new Error('boot failed'))
+  act(() => { root.render(<App />) })
+  await waitForEffects(50)
+  expect(host.querySelector('.boot-sheet.is-failed')).toBeTruthy()
+  expect(host.querySelector('.issues[aria-busy="true"]')).toBeNull()
 })

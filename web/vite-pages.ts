@@ -46,6 +46,10 @@ function escapeHtmlAttr(value: string): string {
     .replaceAll('>', '&gt;')
 }
 
+export function prepareDev404Html(html: string): string {
+  return html.replace('href="src/pages.css"', 'href="/src/pages.css"')
+}
+
 export function injectPageVars(html: string, vars: PageVars): string {
   const issuesUrl = vars.issuesUrl?.trim() ?? ''
   const withIssues = html.replace(/<!--\s*issues\s*-->([\s\S]*?)<!--\s*\/issues\s*-->/g, (_m, inner: string) =>
@@ -61,6 +65,12 @@ function isNonApiGet(req: IncomingMessage): boolean {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
   const pathname = (req.url ?? '/').split('?', 1)[0]
   return pathname !== '/api' && !pathname.startsWith('/api/')
+}
+
+function isKnownPageHtml(req: IncomingMessage): boolean {
+  const pathname = (req.url ?? '/').split('?', 1)[0]
+  const m = /^\/([^/]+)\.html$/.exec(pathname)
+  return Boolean(m && Object.hasOwn(PAGES, m[1]))
 }
 
 function send404Html(req: IncomingMessage, res: ServerResponse, html: string): void {
@@ -87,8 +97,8 @@ export function pagesPlugin(vars: PageVars): Plugin {
       server.middlewares.use(rewriteMiddleware)
       return () => {
         server.middlewares.use((req, res, next) => {
-          if (!isNonApiGet(req) || res.writableEnded) return next()
-          const raw = readFileSync(PAGES['404'], 'utf-8')
+          if (!isNonApiGet(req) || isKnownPageHtml(req) || res.writableEnded) return next()
+          const raw = prepareDev404Html(readFileSync(PAGES['404'], 'utf-8'))
           server.transformIndexHtml('/404.html', raw).then(
             (html) => send404Html(req, res, html),
             (err) => next(err),

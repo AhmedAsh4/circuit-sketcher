@@ -15,6 +15,7 @@ type Props = {
   markedSvg: string | null
   // Fix it is offered: an error exists, no run is active, and the issue list is current.
   canFix: boolean
+  bootFailed?: boolean
   fixDisabled?: boolean
   fixPrompt?: ReactNode
   onFix: () => void
@@ -30,6 +31,7 @@ export function Inspector({
   error,
   markedSvg,
   canFix,
+  bootFailed = false,
   fixDisabled = false,
   fixPrompt = null,
   onFix,
@@ -43,7 +45,8 @@ export function Inspector({
       <section className="check" aria-label="Check">
         <h3>Check</h3>
         {error && <p role="alert">{error}</p>}
-        {(result || !error) && <IssueList result={result} />}
+        {bootFailed && !result && !error && <p className="note">Reload the bench to run checks.</p>}
+        {(result || (!error && !bootFailed)) && <IssueList result={result} />}
         {markedSvg && <Snapshot markedSvg={markedSvg} flagged={(result?.issues.length ?? 0) > 0} />}
       </section>
       {(canFix || fixPrompt || view.notice) && (
