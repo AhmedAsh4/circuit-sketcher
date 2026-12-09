@@ -82,12 +82,11 @@ export function savePending(pending: PendingCircuit): void {
   }
 }
 
-export function takePending(): PendingCircuit | null {
+export function peekPending(): PendingCircuit | null {
   let raw: string | null = null
   try {
     raw = sessionStorage.getItem(PENDING_KEY)
     if (raw === null) return null
-    sessionStorage.removeItem(PENDING_KEY)
   } catch {
     return null
   }
@@ -100,6 +99,28 @@ export function takePending(): PendingCircuit | null {
     return { example: p.example, xml: p.xml, edited: p.edited }
   } catch {
     return null
+  }
+}
+
+export function clearPending(): void {
+  try {
+    sessionStorage.removeItem(PENDING_KEY)
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+export function takePending(): PendingCircuit | null {
+  const pending = peekPending()
+  if (pending !== null || sessionStorageKeyPresent()) clearPending()
+  return pending
+}
+
+function sessionStorageKeyPresent(): boolean {
+  try {
+    return sessionStorage.getItem(PENDING_KEY) !== null
+  } catch {
+    return false
   }
 }
 

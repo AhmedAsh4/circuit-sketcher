@@ -4,17 +4,22 @@ import { fetchAuth, SIGNED_OUT, signOut, type Auth } from './auth'
 
 export function useAuth() {
   const [auth, setAuth] = useState<Auth>(SIGNED_OUT)
+  const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
     const next = await fetchAuth()
     setAuth(next)
+    setLoaded(true)
     return next
   }, [])
 
   useEffect(() => {
     let cancelled = false
     void fetchAuth().then((next) => {
-      if (!cancelled) setAuth(next)
+      if (!cancelled) {
+        setAuth(next)
+        setLoaded(true)
+      }
     })
     return () => { cancelled = true }
   }, [])
@@ -31,5 +36,5 @@ export function useAuth() {
     }
   }, [auth.csrf, clear])
 
-  return { auth, refresh, clear, signOutNow }
+  return { auth, loaded, refresh, clear, signOutNow }
 }

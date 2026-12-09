@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { About } from './About'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { clearPending, peekPending, signIn, type PendingCircuit, type Provider } from './auth'
 import { createCheckLoop, postCheck, type CheckLoop, type CheckResponse } from './checkLoop'
 import { circuitjsUrl, skinCircuitJS, snapshotSvg, stripSimState, waitForSim, type Sim } from './circuitjs'
+import { messageFor } from './errors'
 import { GALLERY } from './gallery'
 import { Inspector } from './Inspector'
 import { addMarkers } from './markers'
+import { Notices, type Notice } from './Notices'
 import { touchedParts } from './opText'
 import { ProofPanel } from './ProofPanel'
+import { SignInPrompt, type FixPromptKind } from './SignInPrompt'
 import { TopBar } from './TopBar'
+import { useAuth } from './useAuth'
 import { useFrameFocus } from './useFrameFocus'
 import { useRun } from './useRun'
 import './app.css'
-
-const SIGN_IN_NOTICE = 'Live fixes need sign-in, coming soon. Load an example to watch a replay.'
 
 const WORKING = 'The agent is working. The drawing is read-only until it finishes'
 const WAITING = 'Waiting for your approval. The drawing is read-only until it finishes'
@@ -28,30 +30,83 @@ export default function App() {
   // The drawing as CircuitJS exports it once the example has loaded; a different export means the user edited.
   const lastExport = useRef<string | null>(null)
   const baseline = useRef<string | null>(null)
+  const [initialPending] = useState<PendingCircuit | null>(peekPending)
+  const pendingAuthRef = useRef<PendingCircuit | null>(initialPending)
+  const returnedFromSignInRef = useRef(initialPending !== null)
+  const nextNoticeId = useRef(1)
+
   const [sim, setSim] = useState<Sim | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CheckResponse | null>(null)
   const [stale, setStale] = useState(false)
+  const [edited, setEdited] = useState(false)
   const [markedSvg, setMarkedSvg] = useState<string | null>(null)
-  const [example, setExample] = useState(0)
-  const [showAbout, setShowAbout] = useState(false)
-  const [liveRuns, setLiveRuns] = useState(false)
+  const [example, setExample] = useState(() => (initialPending && initialPending.example < GALLERY.length ? initialPending.example : 0))
   const [proof, setProof] = useState<Proof | null>(null)
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [promptKind, setPromptKind] = useState<'sign-in' | 'paused' | null>(null)
+
   const pending = useRef<Pending | null>(null)
   const activeRef = useRef(false)
   const statusRef = useRef<string>('idle')
-  const run = useRun(sim, { onNoReplay: () => run.notice(SIGN_IN_NOTICE) })
+
+  const { auth, loaded: authLoaded, refresh: refreshAuth, clear: clearAuth, signOutNow } = useAuth()
+  const authRef = useRef(auth)
+  useEffect(() => { authRef.current = auth })
+
+  const pushNotice = useCallback((kind: Notice['kind'], text: string) => {
+    const id = nextNoticeId.current++
+    setNotices((prev) => [...prev, { id, kind, text }])
+  }, [])
+
+  const dismissNotice = useCallback((id: number) => {
+    setNotices((prev) => prev.filter((n) => n.id !== id))
+  }, [])
+
+  const run = useRun(sim, {
+    csrf: auth.csrf,
+    onHttpError: (status, message) => {
+      if (status === 401) {
+        clearAuth()
+        pushNotice('error', 'Your session ended. Sign in again to run live fixes.')
+      } else if (status === 429) {
+        void refreshAuth()
+        pushNotice('error', message)
+      }
+    },
+    onRunStarted: () => { void refreshAuth() },
+    onNoReplay: () => {
+      setPromptKind(authRef.current.liveRuns ? 'sign-in' : 'paused')
+    },
+  })
   const { active, reset } = run
   const { view, preview } = run
+
+  useEffect(() => {
+    clearPending()
+    const params = new URLSearchParams(window.location.search)
+    const authError = params.get('auth_error')
+    if (authError === 'cancelled') {
+      returnedFromSignInRef.current = false
+      pushNotice('error', 'Sign-in was cancelled.')
+      window.history.replaceState(null, '', '/')
+    } else if (authError === 'failed') {
+      returnedFromSignInRef.current = false
+      pushNotice('error', 'Sign-in failed. Try again.')
+      window.history.replaceState(null, '', '/')
+    }
+  }, [pushNotice])
+
+  useEffect(() => {
+    if (!authLoaded || !returnedFromSignInRef.current) return
+    returnedFromSignInRef.current = false
+    if (auth.user) pushNotice('success', `Signed in as ${auth.user.display_name}.`)
+  }, [authLoaded, auth.user, pushNotice])
 
   useEffect(() => {
     const frame = iframe.current
     if (!frame) return
     waitForSim(frame).then((s) => { skinCircuitJS(frame); setSim(s) }, (err: Error) => setError(err.message))
-  }, [])
-
-  useEffect(() => {
-    fetch('/api/config').then((r) => r.json()).then((c) => setLiveRuns(c?.live_runs === true), () => setLiveRuns(false))
   }, [])
 
   useEffect(() => {
@@ -61,6 +116,9 @@ export default function App() {
       post: postCheck,
       onResult: (r) => {
         baseline.current ??= lastExport.current ? stripSimState(lastExport.current) : null
+        const nowEdited = baseline.current !== null && lastExport.current !== null
+          && stripSimState(lastExport.current) !== baseline.current
+        setEdited(nowEdited)
         const p = pending.current
         // The first check after a finished run is the proof's "after"; a rejected or failed run proves nothing.
         if (p?.started && !activeRef.current) {
@@ -70,6 +128,7 @@ export default function App() {
         setError(null)
         setStale(false)
         setResult(r)
+        if (!r.issues.some((i) => i.severity === 'error')) setPromptKind(null)
         snapshotSvg(sim).then((svg) => setMarkedSvg(addMarkers(svg, r.issues)), () => setMarkedSvg(null))
       },
       onError: (err) => {
@@ -102,28 +161,85 @@ export default function App() {
 
   useEffect(() => {
     if (!sim) return
+    const restored = pendingAuthRef.current
+    if (restored && restored.example !== example) return
     let cancelled = false
     reset()
     baseline.current = null
-    sim.importCircuit(GALLERY[example].xml).then(() => {
+    setEdited(Boolean(restored?.edited))
+    const xml = restored ? restored.xml : GALLERY[example].xml
+    sim.importCircuit(xml).then(() => {
       if (cancelled) return
-      baseline.current = stripSimState(sim.exportCircuit())
+      pendingAuthRef.current = null
+      baseline.current = restored?.edited
+        ? stripSimState(GALLERY[example].xml)
+        : stripSimState(sim.exportCircuit())
       loop.current?.trigger()
     })
     return () => { cancelled = true }
   }, [sim, example, reset])
 
   const hasError = result?.issues.some((i) => i.severity === 'error') ?? false
+  const quotaKind: 'user-quota' | 'global-quota' | null = auth.liveRuns && auth.user && auth.quota
+    ? (auth.quota.remaining <= 0 ? 'user-quota' : auth.quota.global_exhausted ? 'global-quota' : null)
+    : null
+
+  function isDrawingEdited(): boolean {
+    if (!sim || baseline.current === null) return false
+    return stripSimState(sim.exportCircuit()) !== baseline.current
+  }
+
+  function handleSignIn(provider: Provider) {
+    const xml = sim ? sim.exportCircuit() : GALLERY[example].xml
+    signIn(provider, { example, xml, edited: isDrawingEdited() })
+  }
+
+  async function handleSignOut() {
+    reset()
+    setPromptKind(null)
+    try {
+      await signOutNow()
+      pushNotice('success', 'Signed out.')
+    } catch (err) {
+      pushNotice('error', messageFor(err))
+    }
+  }
+
+  function watchReplay() {
+    if (!sim) return
+    setProof(null)
+    setPromptKind(null)
+    setStale(true)
+    pending.current = { before: result, touched: new Set(), started: false }
+    run.startReplay(GALLERY[example].id, GALLERY[example].xml)
+  }
 
   function fixIt() {
     if (!sim) return
     setProof(null)
-    const edited = baseline.current !== null && stripSimState(sim.exportCircuit()) !== baseline.current
-    if (!liveRuns && edited) return run.notice(SIGN_IN_NOTICE)
+    const nowEdited = isDrawingEdited()
+    setEdited(nowEdited)
+    if (!auth.liveRuns) {
+      if (nowEdited) {
+        setPromptKind('paused')
+        return
+      }
+      watchReplay()
+      return
+    }
+    if (!auth.user) {
+      if (nowEdited) {
+        setPromptKind('sign-in')
+        return
+      }
+      watchReplay()
+      return
+    }
+    if (quotaKind) return
+    setPromptKind(null)
     setStale(true) // the issue list is out of date until the check after the run
     pending.current = { before: result, touched: new Set(), started: false }
-    if (liveRuns) run.startLive()
-    else run.startReplay(GALLERY[example].id, GALLERY[example].xml)
+    run.startLive()
   }
 
   const awaiting = view.status === 'awaiting'
@@ -131,18 +247,40 @@ export default function App() {
   const band = showing ? (preview.mode === 'proposal' ? 'Showing the proposed fix' : 'Showing the current drawing')
     : awaiting ? WAITING : WORKING
 
+  const canFix = hasError && !active && !stale
+  const effectivePrompt: FixPromptKind | null = canFix ? (auth.user ? quotaKind : promptKind) : null
+  const fixPromptNode = effectivePrompt ? (
+    <SignInPrompt
+      kind={effectivePrompt}
+      providers={auth.providers}
+      limit={auth.quota?.limit}
+      canReplay={!edited}
+      onSignIn={handleSignIn}
+      onWatchReplay={watchReplay}
+    />
+  ) : null
+
   return (
     <div className="app">
-      <TopBar examples={GALLERY} example={example} locked={active} liveRuns={liveRuns} showAbout={showAbout}
+      <TopBar
+        examples={GALLERY}
+        example={example}
+        locked={active}
+        auth={auth}
         onExample={(next) => {
           pending.current = null
           setProof(null)
+          setPromptKind(null)
           setResult(null)
           setMarkedSvg(null)
           setError(null)
           setStale(false)
+          setEdited(false)
           setExample(next)
-        }} onAbout={() => setShowAbout(!showAbout)} />
+        }}
+        onSignIn={handleSignIn}
+        onSignOut={() => void handleSignOut()}
+      />
       <main>
         <div className="stage">
           <iframe ref={iframe} title="CircuitJS" src={circuitjsUrl(__CJS_ENTRY__)} />
@@ -154,12 +292,20 @@ export default function App() {
           )}
         </div>
         <aside>
-          {showAbout ? <About /> : (
-            <Inspector view={view} result={result} error={error} markedSvg={markedSvg}
-              canFix={hasError && !active && !stale} onFix={fixIt} onDecision={run.decide}
-              previewNote={preview.error}
-              proof={proof && <ProofPanel before={proof.before} after={proof.after} touched={proof.touched} />} />
-          )}
+          <Notices notices={notices} onDismiss={dismissNotice} />
+          <Inspector
+            view={view}
+            result={result}
+            error={error}
+            markedSvg={markedSvg}
+            canFix={canFix}
+            fixDisabled={quotaKind !== null}
+            fixPrompt={fixPromptNode}
+            onFix={fixIt}
+            onDecision={run.decide}
+            previewNote={preview.error}
+            proof={proof && <ProofPanel before={proof.before} after={proof.after} touched={proof.touched} />}
+          />
         </aside>
       </main>
     </div>

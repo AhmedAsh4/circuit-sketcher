@@ -202,3 +202,5 @@ One line per judgment call: date, what was decided, and why.
 - 2026-12-09: In `reserve_run`, the per-user daily cap is checked before the global daily cap so the more specific message wins when both limits are hit at once.
 - 2026-12-09: The active-run lease TTL is 300 s; a run longer than 5 minutes can be overtaken, accepted because model calls time out well before 5 minutes.
 - 2026-12-09: `_run_config(thread_id, user_id=None)` keeps `user_id` optional so `tests/test_feedback.py` tests keep calling `_run_config("t1")`, while `_stream` always passes `session.user.id`.
+- 2026-12-09: A saved `cs_pending_circuit` entry in `sessionStorage` marks an OAuth sign-in attempt so the returning bench shows `Signed in as {display_name}.` once (unless `auth_error` is present).
+- 2026-12-09: Restoring an edited `cs_pending_circuit` sets `baseline` from `stripSimState(GALLERY[example].xml)` so the restored drawing stays marked edited even if the user later undoes changes back to the example; accepted edge.
